@@ -3,6 +3,7 @@
 // editor (highlights.js). Themes are applied through the same pickTemplate path as every other template.
 import { useMemo, useState } from "react";
 import { STUDIO_THEMES } from "@/lib/motion-studio/templates";
+import { suggestThemes } from "@/lib/motion-studio/art-director";
 import { studioPaletteById, MOOD_PALETTE } from "@/lib/motion-studio/studio-palettes";
 import {
   HIGHLIGHT_KINDS,
@@ -25,6 +26,11 @@ export default function StudioPanel() {
   const [intensity, setIntensity] = useState(0.7);
   const [variant, setVariant] = useState("straight");
 
+  const poemText = useMemo(
+    () => comp.scenes.flatMap((x) => (x.lines || []).map((l) => (typeof l === "string" ? l : l?.text || ""))).join("\n"),
+    [comp.scenes],
+  );
+  const [ideas, setIdeas] = useState([]);
   const recommended = mood ? MOOD_PALETTE[mood] : null;
   const words = useMemo(() => {
     const set = new Set();
@@ -65,6 +71,17 @@ export default function StudioPanel() {
           ))}
         </select>
       </label>
+      <Btn onClick={() => setIdeas(suggestThemes(poemText))}>Suggest 3 looks for this poem</Btn>
+      {ideas.length > 0 && (
+        <ul aria-label="Suggested looks">
+          {ideas.map((i) => (
+            <li key={i.theme.id}>
+              <Btn onClick={() => pickTemplate(i.theme.id)}>{i.theme.name}</Btn>{" "}
+              <span className="pms-hint">{i.reason}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-2" role="list" aria-label="Poetry Studio themes">
         {STUDIO_THEMES.map((t) => {
           const p = studioPaletteById(t.palette);
