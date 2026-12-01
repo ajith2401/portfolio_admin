@@ -35,3 +35,23 @@ Real iPhone Safari / Android Chrome devices; Preview/production runs against rea
 - **Full-poem vertical poster** (`full-poem.js`, `renderFullPoem`): whole poem on one image; presets Elegant/Balanced/Compact/Expressive; shows font size and readability; never below 40 px; when it does not fit 1080×1920 export is blocked and the author may choose an extended-height single image (≤ 1080×5400) or Compact; coverage check blocks export if any line is missing. 2× export only when it fits mobile canvas limits.
 - **Fix**: scene cap raised 60 → 400 (long poems were silently truncated).
 - **Reel cover**: `renderReelCover` (separate from the poster).
+
+## Poetry Studio upgrade (theme_recommnedation.md)
+
+Added, all layered on the existing renderer (preview = export, deterministic, Tamil letterSpacing 0):
+
+- `studio-palettes.js`: 12 palettes, every colour that carries text checked at >= 4.5:1 at import; mood -> palette table.
+- `studio-themes-data.js` + `STUDIO_THEMES` (templates.js): 20 themes, validated by the same route/material/animation gate as the library.
+- Type presets: kavi-poem, pavanam-calm, arima-soft, baloo-bold, serif-night (verified fonts only).
+- `highlights.js`: 7 word/phrase treatments, whole-word segmentation (never per-character), stored in `comp.highlights`, absent when unused so saved designs and golden fixtures are unchanged.
+- `art-director.js`: three theme suggestions per poem. A deterministic Tamil keyword heuristic, not a language model.
+- UI: `panels/StudioPanel.jsx` in the Look tab (themes, mood picker, suggestions, highlight editor).
+
+### Not done / known limits
+- Instagram Insights and A/B tracking: needs Meta API access; not implemented.
+- Real-device and mobile-performance checks were not run.
+- Highlights are not applied in the full-poem and whole-poem routes; accent colour is not applied in the ink-reveal writing path.
+- No Tiro Italic; `meera-inimai` is unverified and unused.
+- Palettes and themes are machine-checked only (`needsAestheticReview: true`); no human design sign-off.
+- The 30-40 background library, texture scale/contrast/blur controls, readability assistant, Instagram format presets and brand presets were not built in this pass; existing textures, textiles, sky and materials are unchanged.
+- `npm run lint` and `next build` could not run here (node_modules tooling unavailable in the sandbox); JSX in StudioPanel.jsx is untested by a compiler.
