@@ -204,6 +204,12 @@ export const TYPE_PRESETS = Object.freeze(
       "center",
     ),
     T("sans-bold", "Sans, bold", "body", "noto-sans", 700, 56, 1.55, "left"),
+    // Poetry Studio presets (theme_recommnedation.md §4): the document's named Tamil faces, all verified in the registry
+    T("kavi-poem", "Kavivanar, handwritten", "body", "kavivanar", 400, 66, 1.7, "center", TITLE_SERIF),
+    T("pavanam-calm", "Pavanam, calm", "body", "pavanam", 400, 62, 1.7, "center"),
+    T("arima-soft", "Arima, soft", "body", "arima", 500, 62, 1.65, "center", TITLE_TIRO),
+    T("baloo-bold", "Baloo Thambi, bold", "body", "baloo-thambi-2", 700, 60, 1.55, "center"),
+    T("serif-night", "Noto Serif, night", "body", "noto-serif", 500, 62, 1.75, "center", TITLE_TIRO),
     // display presets: title/headline only (verified fonts whose role allows titles)
     T(
       "display-serif",

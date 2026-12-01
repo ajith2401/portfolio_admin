@@ -14,6 +14,7 @@ import {
   TEMPLATES,
   DESIGN_TEMPLATES,
   TEMPLATE_LIBRARY,
+  STUDIO_THEMES,
   FAMILIES,
   familyOf,
   groupByFamily,
@@ -231,7 +232,7 @@ test("counts: 6 classic + 18 new templates, 18 palettes, 20 type presets, 12 mat
   assert.equal(DESIGN_TEMPLATES.length, 18);
   assert.equal(TEMPLATE_LIBRARY.length, 24);
   assert.equal(PALETTES.length, 18);
-  assert.equal(TYPE_PRESETS.length, 20);
+  assert.equal(TYPE_PRESETS.length, 25);
   assert.equal(MATERIALS.length, 12);
   for (const list of [TEMPLATE_LIBRARY, PALETTES, TYPE_PRESETS])
     assert.equal(new Set(list.map((x) => x.id)).size, list.length);
@@ -433,7 +434,7 @@ test("ensureFonts (mocked): every template's fonts load for the Tamil fixtures b
 let gateChecked = 0,
   gateMaterial = 0,
   gateAnim = 0;
-for (const t of TEMPLATE_LIBRARY)
+for (const t of [...TEMPLATE_LIBRARY, ...STUDIO_THEMES])
   test(`gate: ${t.id} x ${FORMATS.join("/")} x ${Object.keys(CORPUS).length} Tamil fixtures passes every route validator`, () => {
     for (const key of Object.keys(CORPUS)) {
       for (const format of FORMATS) {
@@ -486,7 +487,7 @@ test("gate totals: every (template x fixture x route) combination was validated"
   const perTemplate =
     Object.keys(CORPUS).length *
     (Object.values(ROUTES_FOR).flat().length + ANY.length);
-  assert.equal(gateChecked, TEMPLATE_LIBRARY.length * perTemplate);
+  assert.equal(gateChecked, (TEMPLATE_LIBRARY.length + STUDIO_THEMES.length) * perTemplate);
   assert.ok(gateMaterial > 0 && gateAnim > 0);
   assert.equal(
     new Set([...Object.values(ROUTES_FOR).flat(), ...ANY]).size,

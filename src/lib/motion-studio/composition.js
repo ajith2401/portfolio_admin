@@ -168,8 +168,15 @@ export function defaultComposition({
     audio: { source: "none", volume: 1, fadeInMs: 0, fadeOutMs: 800 },
     export: { quality: "standard" },
     // P8 templates may name a material preset; the six classic templates have none, so their output is unchanged
-    ...(t.material
-      ? { material: { id: t.material, intensity: DEFAULT_INTENSITY, seed: 1 } }
+    ...(t.material || t.look
+      ? {
+          material: normalizeMaterial({
+            id: t.material || "none",
+            intensity: DEFAULT_INTENSITY,
+            seed: 1,
+            ...(t.look || {}),
+          }),
+        }
       : {}),
   });
 }

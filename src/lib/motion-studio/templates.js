@@ -6,7 +6,10 @@ import {
   canBody,
   canTitle,
 } from "./font-registry.js";
-import { paletteById, assertPalette } from "./palettes.js";
+import { paletteById as basePaletteById, assertPalette } from "./palettes.js";
+import { studioPaletteById } from "./studio-palettes.js";
+const paletteById = (id) => basePaletteById(id) || studioPaletteById(id);
+export const STUDIO_FAMILY = "poetry-studio";
 import {
   typePresetById,
   fontHasWeight,
@@ -222,7 +225,7 @@ export function assertTemplate(t) {
   if (typeof t.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(t.id))
     why.push("bad id");
   if (typeof t.name !== "string" || !t.name) why.push("missing name");
-  if (!FAMILY_IDS.includes(t.family)) why.push(`unknown family ${t.family}`);
+  if (!FAMILY_IDS.includes(t.family) && t.family !== STUDIO_FAMILY) why.push(`unknown family ${t.family}`);
   const st = t.style || {},
     fx = t.fx || {},
     mo = t.motion || {};
@@ -320,6 +323,7 @@ export function buildTemplate({
   fx = {},
   shadow = false,
   widthPct = 100,
+  look = null,
 }) {
   const p = paletteById(palette),
     tp = typePresetById(type);
@@ -357,6 +361,8 @@ export function buildTemplate({
     motion: { textIn, bgMotion, pref },
     signatureColor: p.signature,
     ...(material ? { material } : {}),
+    // extra surface (texture / grain / woven textile) the theme asks for; applied by defaultComposition
+    ...(look ? { look } : {}),
     needsAestheticReview: true,
   };
 }
@@ -614,4 +620,25 @@ export const groupByFamily = (list) =>
   })).filter((g) => g.templates.length);
 
 export const templateById = (id) =>
-  TEMPLATE_LIBRARY.find((t) => t.id === id) || TEMPLATES[0];
+  TEMPLATE_LIBRARY.find((t) => t.id === id) ||
+  STUDIO_THEMES.find((t) => t.id === id) ||
+  TEMPLATES[0];
+
+// ---------------------------------------------------------------- Poetry Studio themes (theme_recommnedation.md §6)
+// Twenty complete looks: palette + typography + surface + motion chosen together. They sit OUTSIDE TEMPLATE_LIBRARY
+// (the six-family library and its counts are unchanged); templateById resolves them, and the picker lists them as
+// their own "Poetry Studio" section. `look` carries texture / grain / textile that a plain material preset cannot.
+// Fonts the document names that are not available as verified fonts are substituted and noted in `fontNote`.
+import { STUDIO_THEME_SPECS } from "./studio-themes-data.js";
+export const STUDIO_THEMES = Object.freeze(
+  STUDIO_THEME_SPECS.map((spec) => {
+    const { fontNote, ...rest } = spec;
+    const t = buildTemplate({ family: STUDIO_FAMILY, ...rest });
+    return deepFreeze({ ...assertTemplate(t), ...(fontNote ? { fontNote } : {}) });
+  }),
+);
+{
+  const ids = [...TEMPLATE_LIBRARY, ...STUDIO_THEMES].map((t) => t.id);
+  if (new Set(ids).size !== ids.length)
+    throw new Error("templates: duplicate id (studio themes)");
+}
