@@ -130,7 +130,7 @@ function str(v, max, d = "") {
   return typeof v === "string" ? v.slice(0, max) : d;
 }
 
-const SIG_KEYS = ["show", "signature", "watermark", "size", "yPct", "align"];
+const SIG_KEYS = ["show", "signature", "watermark", "size", "yPct", "align", "opacity"];
 const pickBranding = (b) =>
   Object.fromEntries(SIG_KEYS.filter((k) => k in b).map((k) => [k, b[k]]));
 // Legacy branding (none of size/yPct/align) stays legacy across a template switch: no silent move.
@@ -295,6 +295,8 @@ export function normalizeComposition(input) {
       signature: str(b.signature, 60, "Ajithkumar R."),
       watermark: !!b.watermark,
       color: hex(b.color, t.signatureColor),
+      // optional signature opacity (absent = the historical 0.85); floor 0.6 keeps it legible
+      ...(b.opacity != null && Number.isFinite(Number(b.opacity)) ? { opacity: num(b.opacity, 0.6, 1, 0.85) } : {}),
       // WP6 fields are stored only when the input has them; absent = legacy geometry (30px, centred, 0.8 / 0.955)
       ...(isLegacySignature(b)
         ? {}

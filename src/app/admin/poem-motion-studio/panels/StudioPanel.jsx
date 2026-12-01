@@ -1,9 +1,10 @@
 "use client";
 // Poetry Studio: 20 ready-made themes, mood-based recommendations (studio-palettes.js) and the word/phrase highlight
 // editor (highlights.js). Themes are applied through the same pickTemplate path as every other template.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { STUDIO_THEMES } from "@/lib/motion-studio/templates";
-import { suggestThemes } from "@/lib/motion-studio/art-director";
+import { directPoem, applyDirection, DIRECTOR_DISCLAIMER } from "@/lib/motion-studio/art-director";
+import { backgroundById } from "@/lib/motion-studio/backgrounds";
 import { studioPaletteById, MOOD_PALETTE } from "@/lib/motion-studio/studio-palettes";
 import {
   HIGHLIGHT_KINDS,
@@ -31,6 +32,15 @@ export default function StudioPanel() {
     [comp.scenes],
   );
   const [ideas, setIdeas] = useState([]);
+  // a direction is applied in two steps: the theme (pickTemplate), then its font + background once the theme is in place
+  const pending = useRef(null);
+  useEffect(() => {
+    const d = pending.current;
+    if (d && comp.templateId === d.theme.id) {
+      pending.current = null;
+      update((c) => applyDirection(c, d));
+    }
+  });
   const recommended = mood ? MOOD_PALETTE[mood] : null;
   const words = useMemo(() => {
     const set = new Set();
@@ -71,16 +81,27 @@ export default function StudioPanel() {
           ))}
         </select>
       </label>
-      <Btn onClick={() => setIdeas(suggestThemes(poemText))}>Suggest 3 looks for this poem</Btn>
+      <Btn onClick={() => setIdeas(directPoem(poemText, { format: comp.format }))}>Suggest 3 directions for this poem</Btn>
       {ideas.length > 0 && (
-        <ul aria-label="Suggested looks">
-          {ideas.map((i) => (
-            <li key={i.theme.id}>
-              <Btn onClick={() => pickTemplate(i.theme.id)}>{i.theme.name}</Btn>{" "}
-              <span className="pms-hint">{i.reason}</span>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <p className="pms-hint">{DIRECTOR_DISCLAIMER}</p>
+          <ul aria-label="Suggested directions" style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+            {ideas.map((i) => (
+              <li key={i.theme.id} className="pms-card p-2">
+                <Btn
+                  className="min-h-11"
+                  onClick={() => { pending.current = i; pickTemplate(i.theme.id); }}
+                >
+                  Apply: {i.theme.name} on {backgroundById(i.background)?.name}
+                </Btn>
+                <ul className="pms-hint" style={{ margin: "4px 0 0", paddingLeft: 16 }}>
+                  {i.notes.map((n) => <li key={n}>{n}</li>)}
+                  <li>Highlight idea: {i.highlight.kind} — {i.highlight.reason}</li>
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Poetry Studio themes">
         {STUDIO_THEMES.map((t) => {

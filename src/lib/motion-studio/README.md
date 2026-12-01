@@ -47,11 +47,38 @@ Added, all layered on the existing renderer (preview = export, deterministic, Ta
 - `art-director.js`: three theme suggestions per poem. A deterministic Tamil keyword heuristic, not a language model.
 - UI: `panels/StudioPanel.jsx` in the Look tab (themes, mood picker, suggestions, highlight editor).
 
+## Studio completion (backgrounds, readability, brand, experiments)
+
+Implemented and unit-tested (`npm test`-style: `node --test tests/security/motion-studio-*.test.mjs`):
+
+- **Background library** (`backgrounds.js`): 39 backgrounds in 5 categories (textile 7, paper 8, nature 8, cinema 8, art 8). Each is a recipe over existing
+  textiles/materials plus 8 new procedural textures (`textures.js`: ikat, geometric, torn-paper, leaf-shadow, granite, sand-ripple, ink-flow, frosted); all are
+  generated locally, no image assets. Load-time checks: unique ids, >= 30 entries, poem colour >= 4.5:1 on every base. Panel: search, tone filter, favourites
+  (localStorage), category sections, hover preview, thumbnails drawn by the real renderer. `applyBackground` changes only the look, never the poem, font or highlights;
+  the id is stored as `comp.backgroundId` (optional, so old projects and golden fixtures are unchanged).
+- **Advanced controls** (`backdrop.js`, `comp.backdrop`, optional): texture scale/blend/blur, brightness, contrast, saturation, warmth, blur, light, shadow, gradient
+  overlay (angle, opacity, colours). Colour passes are capped by the fx contrast model. Layer order: base, material/texture, backdrop, atmosphere, elements, text, surface, signature.
+  Drawn by the same code for the scene path and for full-poem/whole-poem.
+- **Highlights in every text path**: scene, ink reveal / typewriter (`writing.js` `paintRow`), full-poem and whole-poem (`full-poem.js`). Never split inside a grapheme.
+- **Readability Assistant** (`readability.js`, `panels/ReadabilityPanel.jsx`): pure advice (error/warning/suggestion with a fix) on contrast (poem, accent, signature),
+  size, line height, wrapping, density, Tamil stray vowel signs / mixed script / joiners, Instagram signature zone and cover crop. It never blocks export. It is a static estimate;
+  exact fit/clipping is still enforced at export by `route-checks.js`, `font-ready.js` and `export.js`.
+- **Brand presets** (`brand.js`, `panels/BrandPanel.jsx`): up to 12 named presets in localStorage (pen name, author, handle, copyright or exact text; colour, size, align, placement
+  and new optional `branding.opacity` 60-100%). Applying changes only `comp.branding`. Per-project on/off is the existing signature toggle.
+- **Art Director directions** (`art-director.js` `directPoem`, `applyDirection`): reads mood, intensity, length, line count and character (romantic / philosophical / political /
+  humorous / literary), then pairs three distinct themes with a compatible library background (checked for contrast), a font that stays readable on long poems, and a highlight idea.
+  Rule-based, not an AI model.
+- **Experiment log** (`experiments.js`, `panels/ExperimentPanel.jsx`): A/B/C variants, manually entered reach/likes/comments/shares/saves/watch time, shares/reach and saves/reach,
+  history and CSV export (labelled manual, formula-injection safe).
+- Already present and audited, not duplicated: Instagram formats (`safe-zone.js` FORMATS: reel/story 1080x1920, poster 1080x1350, square 1080x1080; carousel ZIP, reel cover, story stills in
+  `formats.js`), font readiness (`font-ready.js`), glyph coverage (`coverage.js`), export validation (`export.js`, `route-checks.js`).
+
 ### Not done / known limits
-- Instagram Insights and A/B tracking: needs Meta API access; not implemented.
-- Real-device and mobile-performance checks were not run.
-- Highlights are not applied in the full-poem and whole-poem routes; accent colour is not applied in the ink-reveal writing path.
+- **Instagram Insights is not connected.** It needs an approved Meta app, an Instagram professional account linked to a Facebook Page, the insights permission, app review and a server-side token store. None exists here.
+- No logo upload (no asset-hosting path for user images) and no signature font choice (signature uses the verified sans face).
+- No dedicated safe-area guide toggle or free-form dimension fields were added; formats are the four presets above.
+- The Readability Assistant has no glyph metrics; it does not measure real text widths.
+- Real-device checks and a signed-in browser pass were not run (the admin route needs a login).
+- Art Director and the 39 backgrounds are machine-checked only (`needsAestheticReview`); no human design sign-off.
+- Applying a theme resets `backdrop`/`backgroundId` (the theme rebuilds the look); highlights, material and signature are kept.
 - No Tiro Italic; `meera-inimai` is unverified and unused.
-- Palettes and themes are machine-checked only (`needsAestheticReview: true`); no human design sign-off.
-- The 30-40 background library, texture scale/contrast/blur controls, readability assistant, Instagram format presets and brand presets were not built in this pass; existing textures, textiles, sky and materials are unchanged.
-- `npm run lint` and `next build` could not run here (node_modules tooling unavailable in the sandbox); JSX in StudioPanel.jsx is untested by a compiler.

@@ -10,6 +10,8 @@ import SignaturePanel from "./SignaturePanel";
 import MaterialPanel from "./MaterialPanel";
 import StudioPanel from "./StudioPanel";
 import BackgroundPanel from "./BackgroundPanel";
+import ReadabilityPanel from "./ReadabilityPanel";
+import BrandPanel from "./BrandPanel";
 import MotionPanel from "./MotionPanel";
 import TemplatePicker from "../TemplatePicker";
 import MoreLooks from "./MoreLooks";
@@ -67,6 +69,8 @@ export default function LookPanel() {
                   <MoreLooks comp={comp} tick={fontTick} onPick={pickTemplate} />
                   <StudioPanel />
                   <BackgroundPanel />
+                  <ReadabilityPanel />
+                  <BrandPanel />
                   <MaterialPanel />
                   <WritingPanel />
                   <MotionPanel />

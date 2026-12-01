@@ -459,7 +459,7 @@ export function drawFullPoem(
   const sg = signatureBox(ctx, comp, H);
 
   if (sg) {
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = comp.branding.opacity ?? 0.85;
     ctx.fillStyle = comp.branding.color;
     ctx.textAlign = sg.align;
     ctx.textBaseline = "middle";

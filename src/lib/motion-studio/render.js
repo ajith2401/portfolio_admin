@@ -335,7 +335,7 @@ function layerSignature(ctx, env) {
   const { comp, fmt } = env;
   const sg = signatureBox(comp, fmt, ctx);
   if (sg) {
-    ctx.globalAlpha = 0.85; ctx.fillStyle = comp.branding.color; ctx.textAlign = sg.align; ctx.textBaseline = "middle";
+    ctx.globalAlpha = comp.branding.opacity ?? 0.85; ctx.fillStyle = comp.branding.color; ctx.textAlign = sg.align; ctx.textBaseline = "middle";
     ctx.font = sg.font;
     ctx.fillText(sg.text, sg.x, sg.y);
     ctx.globalAlpha = 1;

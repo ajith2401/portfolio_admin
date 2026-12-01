@@ -5,6 +5,7 @@ import { ExportEstimate, ReadabilityNotice } from "./FitScenesDialog";
 import { panelRoutes, videoRouteFor } from "@/lib/motion-studio/formats";
 import QuotePicker from "./QuotePicker";
 import BundleExport from "./BundleExport";
+import ExperimentPanel from "./ExperimentPanel";
 
 export default function ExportPanel() {
   const {
@@ -97,6 +98,7 @@ export default function ExportPanel() {
                   )}
                   <BundleExport />
                   <QuotePicker />
+                  <ExperimentPanel />
                 </section>
   );
 }
