@@ -9,7 +9,7 @@ import { BG_MOTION, PARTICLES, TEXT_IN } from "@/lib/motion-studio/composition";
 import SignaturePanel from "./SignaturePanel";
 import MaterialPanel from "./MaterialPanel";
 import StudioPanel from "./StudioPanel";
-import BackgroundPanel from "./BackgroundPanel";
+import BackgroundModes from "./BackgroundModes";
 import ReadabilityPanel from "./ReadabilityPanel";
 import BrandPanel from "./BrandPanel";
 import MotionPanel from "./MotionPanel";
@@ -68,7 +68,7 @@ export default function LookPanel() {
                   </fieldset>
                   <MoreLooks comp={comp} tick={fontTick} onPick={pickTemplate} />
                   <StudioPanel />
-                  <BackgroundPanel />
+                  <BackgroundModes />
                   <ReadabilityPanel />
                   <BrandPanel />
                   <MaterialPanel />

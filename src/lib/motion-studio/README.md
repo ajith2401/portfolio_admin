@@ -82,3 +82,16 @@ Implemented and unit-tested (`npm test`-style: `node --test tests/security/motio
 - Art Director and the 39 backgrounds are machine-checked only (`needsAestheticReview`); no human design sign-off.
 - Applying a theme resets `backdrop`/`backgroundId` (the theme rebuilds the look); highlights, material and signature are kept.
 - No Tiro Italic; `meera-inimai` is unverified and unused.
+
+## Solid Colour Studio
+
+`solid-colours.js` (+ `solid-record.js` for the persisted record) and `panels/SolidPanel.jsx` / `panels/BackgroundModes.jsx`.
+
+- Background modes in the Look panel: **Solid colours / Gradients / Textures (the 39-background library) / Image**.
+- 35 curated solid presets in 6 families (green, red, blue, yellow & gold, purple & pink, earth & neutral). Each is a complete harmony: background, poem, secondary, highlight, highlight text, signature, accent. Every pair is asserted at import (text, secondary, signature >= 4.5:1; highlight text on highlight >= 4.5:1; highlight and accent >= 3:1). 26 of 35 reach 7:1.
+- A solid is flat: `applySolidPreset` / `setSolidBackground` clear texture, sky, backdrop, grain, vignette, overlay, particles, frame and photo. The renderer fills it as a two-stop gradient whose stops are both the HEX (visually and numerically one colour; kept so the golden render logs stay unchanged).
+- Custom colour: native picker, HEX, R/G/B inputs, recents, favourites and saved custom palettes (this browser's localStorage; save / edit / delete). A custom background keeps your text colour and reports contrast; suggestions are applied only on click.
+- Three recommended directions for any colour (light literary, dark cinematic, contemporary), each with background, text, highlight, signature, a verified Tamil type preset and a reason, all contrast-tested.
+- Optional effects (grain, vignette, gradient tint, spotlight, frame) are off by default and bounded; turning them off restores a flat colour.
+- Persisted as the optional `solid` field (stored only when set), so older projects and golden fixtures are unchanged.
+- Verified by `tests/security/motion-studio-solid-colours.test.mjs` (18 tests) on a recorded-ops canvas mock: scene, ink reveal, full poem and whole poem, four colours, all formats, eight Tamil type presets. This is not a real PNG/MP4 export test and not a signed-in browser check.

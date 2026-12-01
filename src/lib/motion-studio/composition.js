@@ -25,6 +25,7 @@ import {
 import { normalizeMaterial, DEFAULT_INTENSITY } from "./materials.js";
 import { normalizeHighlights } from "./highlights.js";
 import { normalizeBackdrop } from "./backdrop.js";
+import { normalizeSolid } from "./solid-record.js";
 import { LIBRARY_IDS, MOTION_PREFS } from "./animation.js";
 
 export const FORMAT_KEYS = ["reel", "story", "poster", "square"];
@@ -357,6 +358,8 @@ export function normalizeComposition(input) {
     ...(normalizeHighlights(c.highlights) ? { highlights: normalizeHighlights(c.highlights) } : {}),
     // backdrop.js (grading controls) and the library background chosen from backgrounds.js: stored only when set
     ...(normalizeBackdrop(c.backdrop) ? { backdrop: normalizeBackdrop(c.backdrop) } : {}),
+    // solid-colours.js: the Solid Colour Studio record (flat background + coordinated colours), stored only when set
+    ...(normalizeSolid(c.solid) ? { solid: normalizeSolid(c.solid) } : {}),
     ...(typeof c.backgroundId === "string" && /^[a-z0-9-]{1,40}$/.test(c.backgroundId) ? { backgroundId: c.backgroundId } : {}),
     ...(c.material && typeof c.material === "object"
       ? { material: normalizeMaterial(c.material) }

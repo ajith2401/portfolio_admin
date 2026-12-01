@@ -56,3 +56,12 @@ Deployment success is NOT acceptance. Each item is classified:
 | Real-device and signed-in browser checks | no | no | blocked: admin login |
 
 Automated results at the time of writing: motion-studio suite 494/494, `npm run lint` 0 errors (existing warnings only), `npm run build` succeeds.
+
+## Solid Colour Studio (status)
+
+| Item | Status |
+|---|---|
+| 24+ contrast-verified solid presets with full harmony | Done (35, 6 families), unit-tested |
+| Four background modes, custom colour, favourites, recents, custom palettes | Done in UI code; build and lint pass |
+| Flat-by-default, optional effects, persistence, old projects unchanged | Done, unit-tested on a mock canvas |
+| Real PNG / MP4 export of solids, signed-in browser check | NOT verified: needs a signed-in browser; login not available to the agent |
