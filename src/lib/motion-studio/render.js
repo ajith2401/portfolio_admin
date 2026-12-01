@@ -16,6 +16,7 @@ import { paintSky, paintSkyScrims, skyActive } from "./sky.js";
 import { paintElements } from "./elements.js";
 import { writingOf, drawWrittenRows, measureIn, inkColour, planWriting } from "./writing.js";
 import { materialPlan, effectiveIntensity } from "./materials.js";
+import { matchHighlights, drawHighlightUnderlays, accentSpans, fillRowSegments } from "./highlights.js";
 import { registryFamilies, realWeight, titleWeightOf } from "./font-registry.js";
 
 // id -> CSS family stack, derived from the ONE font registry (the five verified stacks are byte-identical to before).
@@ -229,6 +230,13 @@ function layerText(ctx, env) {
   if (textileActive(comp) || skyActive(comp)) textileGuard(ctx, env, rowBoxes(rows, align, ax, y), size);
   // library animations (animation.js LIBRARY) draw through animFrame, the same function validateAnimation checks; the four
   // classic behaviours and every still keep the original per-row path below, call for call.
+  // word / phrase highlights (highlights.js): decorations are a separate layer painted BEFORE any poem text
+  const hlMatch = matchHighlights(comp, rows);
+  if (hlMatch) {
+    const hlFont = `${isTitle ? titleWeightOf(st) : realWeight(st.font, st.weight)} ${size}px ${familyFor(st, isTitle ? "title" : "body")}`;
+    drawHighlightUnderlays(ctx, env, hlMatch, rowBoxes(rows, align, ax, y), size, hlFont);
+    ctx.textBaseline = "middle"; ctx.textAlign = align;
+  }
   const wr = writingOf(comp);
   if (wr.mode !== "none" && !still && !sc.noWrite) {
     // Ink Reveal / Typewriter (writing.js): whole shaped rows, masked or cut only at shaping-neutral cluster boundaries
@@ -258,26 +266,32 @@ function layerText(ctx, env) {
       ctx.font = font;
       if (st.shadow) { ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; } else ctx.shadowColor = "transparent";
       ctx.fillStyle = st.color;
+      const acc = hlMatch ? accentSpans(comp, hlMatch, geo.rows.findIndex((q) => q.top === r.top)) : null;
       if (fr.whole) {
         ctx.globalAlpha = clamp01(fr.state.alpha);
-        ctx.fillText(r.text, rowAnchor(align, ax, r.indentPx) + fr.state.dx, mid + fr.state.dy);
+        if (acc) fillRowSegments(ctx, r.text, rowAnchor(align, ax, r.indentPx) + fr.state.dx, mid + fr.state.dy, align, acc, st.color);
+        else ctx.fillText(r.text, rowAnchor(align, ax, r.indentPx) + fr.state.dx, mid + fr.state.dy);
         continue;
       }
+      const accMap = acc ? new Map(acc.flatMap((a) => r.text.slice(a.s, a.e).split(/\s+/).filter(Boolean).map((w) => [w, a.color]))) : null;
       // whole WORDS only (split at breakable whitespace), each one fillText so its shaping is untouched
       ctx.textAlign = "left";
       for (const wd of fr.words) {
         if (wd.state.alpha <= 0) continue;
         ctx.globalAlpha = clamp01(wd.state.alpha);
+        ctx.fillStyle = (accMap && accMap.get(wd.w.text)) || st.color;
         ctx.fillText(wd.w.text, wd.w.left + wd.state.dx, mid + wd.state.dy);
       }
+      ctx.fillStyle = st.color;
       ctx.textAlign = align;
     }
     if (f.scale !== 1 && plan.block) ctx.restore();
     ctx.globalAlpha = 1; ctx.shadowColor = "transparent";
     return;
   }
-  let i = 0;
+  let i = 0, ri = -1;
   for (const r of rows) {
+    ri++;
     const top = y; y += r.h;
     if (r.gap) continue;
     const s = rowState(comp, sc, r, at.local, { still, last: at.last, index: i });
@@ -285,7 +299,9 @@ function layerText(ctx, env) {
     ctx.font = `${isTitle ? titleWeightOf(st) : realWeight(st.font, st.weight)} ${size}px ${familyFor(st, isTitle ? "title" : "body")}`;
     if (st.shadow) { ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; } else ctx.shadowColor = "transparent";
     ctx.fillStyle = st.color;
-    ctx.fillText(r.text, rowAnchor(align, ax, r.indentPx) + s.dx, top + r.h / 2 + s.dy);
+    const acc = hlMatch ? accentSpans(comp, hlMatch, ri) : null;
+    if (acc) fillRowSegments(ctx, r.text, rowAnchor(align, ax, r.indentPx) + s.dx, top + r.h / 2 + s.dy, align, acc, st.color);
+    else ctx.fillText(r.text, rowAnchor(align, ax, r.indentPx) + s.dx, top + r.h / 2 + s.dy);
     i++;
   }
   ctx.globalAlpha = 1; ctx.shadowColor = "transparent";

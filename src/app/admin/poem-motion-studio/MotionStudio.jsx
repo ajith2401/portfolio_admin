@@ -1771,6 +1771,7 @@ export default function MotionStudio() {
           ? { elements: c.elements }
           : {}),
         ...(c.material ? { material: c.material } : {}),
+        ...(c.highlights ? { highlights: c.highlights } : {}),
         ...(c.whole ? { whole: c.whole } : {}),
       };
     });

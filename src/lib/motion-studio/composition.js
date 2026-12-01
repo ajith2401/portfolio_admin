@@ -23,6 +23,7 @@ import {
   MAX_SCENE_MS,
 } from "./scenes.js";
 import { normalizeMaterial, DEFAULT_INTENSITY } from "./materials.js";
+import { normalizeHighlights } from "./highlights.js";
 import { LIBRARY_IDS, MOTION_PREFS } from "./animation.js";
 
 export const FORMAT_KEYS = ["reel", "story", "poster", "square"];
@@ -350,6 +351,7 @@ export function normalizeComposition(input) {
     // decorative elements (elements.js): stored only when present, so legacy projects normalize unchanged
     ...(Array.isArray(c.elements) && c.elements.length ? { elements: normalizeElements(c.elements) } : {}),
     // material (materials.js) is stored only when the input has one: legacy projects normalize unchanged
+    ...(normalizeHighlights(c.highlights) ? { highlights: normalizeHighlights(c.highlights) } : {}),
     ...(c.material && typeof c.material === "object"
       ? { material: normalizeMaterial(c.material) }
       : {}),
