@@ -42,11 +42,11 @@ test('quick create: Tamil poem → style → preview → export (Poster PNG + Re
   const painted = await page.locator('canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 30) n++; return n; });
   expect(painted).toBeGreaterThan(10);
   for (const theme of ['light', 'dark']) {
-    await page.getByLabel('Theme').selectOption(theme);
+    await page.getByLabel('Theme', { exact: true }).selectOption(theme);
     const ax = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).exclude('canvas').exclude('fieldset button[aria-pressed]').analyze();
     expect(ax.violations.map((v) => `${theme}:${v.id}:${v.nodes[0]?.html?.slice(0, 90)}`)).toEqual([]);
   }
-  await page.getByLabel('Theme').selectOption('system');
+  await page.getByLabel('Theme', { exact: true }).selectOption('system');
   await tab(page, 'Export');
   const poster = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Feed poster PNG' }).click();

@@ -114,7 +114,7 @@ test('desktop: 3 panes at ≥1056px content width (poem+scenes | preview | contr
   // axe on the 3-pane layout
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const theme of ['light', 'dark']) {
-    await page.getByLabel('Theme').selectOption(theme);
+    await page.getByLabel('Theme', { exact: true }).selectOption(theme);
     const ax = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).exclude('canvas').analyze();
     expect(ax.violations.map((v) => `${theme}:${v.id}:${v.nodes[0]?.html?.slice(0, 80)}`)).toEqual([]);
   }

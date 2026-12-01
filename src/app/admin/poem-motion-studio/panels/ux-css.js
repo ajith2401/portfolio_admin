@@ -33,4 +33,9 @@ export const UX_CSS = `
 .pms-kbd{font-family:ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .pms[data-reduce-ui=true] *,.pms[data-reduce-ui=true] *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion:reduce){.pms-modal{animation:none!important}.pms *{transition:none!important}}
+.pms-in{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font-size:14px}
+.pms-hint{font-size:12px;color:var(--mute);line-height:1.45}
+.pms-lbl.flex{display:flex}
+.pms input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+@media (pointer:coarse){.pms input[type=checkbox]{width:24px;height:24px}.pms-in{font-size:16px}}
 `;
