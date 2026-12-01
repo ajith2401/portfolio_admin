@@ -82,14 +82,13 @@ export default function StudioPanel() {
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2" role="list" aria-label="Poetry Studio themes">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Poetry Studio themes">
         {STUDIO_THEMES.map((t) => {
           const p = studioPaletteById(t.palette);
           const rec = recommended && t.palette === recommended;
           return (
             <Btn
               key={t.id}
-              role="listitem"
               aria-pressed={comp.templateId === t.id}
               title={`${t.mood}${t.fontNote ? ` — ${t.fontNote}` : ""}`}
               onClick={() => pickTemplate(t.id)}

@@ -18,6 +18,7 @@ import {
   FX_FPS,
 } from "./fx/palette.js";
 import { hexRgb, lum } from "./contrast.js";
+import { textureStyle } from "./backdrop.js";
 
 export const TEXTURE_NONE = "none";
 /** id -> label, family (for the picker), the strongest look it ever asks for (before the contrast cap), tile size. */
@@ -45,6 +46,15 @@ export const TEXTURES = Object.freeze(
     { id: "wood", label: "Wood grain", family: "Stone", max: 0.45 },
     { id: "slate", label: "Slate", family: "Stone", max: 0.5 },
     { id: "cotton-rag", label: "Handmade cotton paper", family: "Paper", max: 0.5 },
+    // Poetry Studio backgrounds (backgrounds.js): seamless procedural tiles, same contrast cap as every texture
+    { id: "ikat", label: "Ikat bands", family: "Pattern", max: 0.5 },
+    { id: "geometric", label: "Layered geometry", family: "Pattern", max: 0.4 },
+    { id: "torn-paper", label: "Torn paper layers", family: "Paper", max: 0.55 },
+    { id: "leaf-shadow", label: "Leaf shadows", family: "Nature", max: 0.5 },
+    { id: "granite", label: "Wet granite", family: "Stone", max: 0.5 },
+    { id: "sand-ripple", label: "Sand ripples", family: "Nature", max: 0.45 },
+    { id: "ink-flow", label: "Ink flow", family: "Paint", max: 0.6 },
+    { id: "frosted", label: "Frosted glass", family: "Glass", max: 0.4 },
   ].map((t) => Object.freeze(t)),
 );
 export const TEXTURE_IDS = Object.freeze([
@@ -470,6 +480,92 @@ export function textureField(
       addPixelNoise(rng, f, 0.15);
       break;
     }
+    case "ikat": {
+      // diamond bands with feathered, wobbling edges (the dye bleeds in resist-dyed warp threads)
+      f = new Float32Array(S * S);
+      const warp = fbm(rng, S, 16, 3, { gain: 0.5 }), P = 128;
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const wx = x + 7 * warp[y * S + x], wy = y + 5 * warp[((y + 97) % S) * S + x];
+          const d = Math.abs((((wx % P) + P) % P) - P / 2) + Math.abs((((wy % P) + P) % P) - P / 2);
+          f[y * S + x] = 0.85 * Math.sin((d / P) * Math.PI * 4) * (0.7 + 0.3 * Math.sin((y / S) * Math.PI * 2 * 32));
+        }
+      addPixelNoise(rng, f, 0.12);
+      break;
+    }
+    case "geometric": {
+      f = new Float32Array(S * S);
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const a = Math.floor((x + y) / 64), b = Math.floor((x - y + S) / 64), c = Math.floor(x / 128) + Math.floor(y / 128);
+          f[y * S + x] = (a % 2 ? -0.45 : 0.3) + (b % 2 ? 0.25 : -0.2) + (c % 3 === 0 ? -0.2 : 0.1);
+        }
+      addPixelNoise(rng, f, 0.06);
+      break;
+    }
+    case "torn-paper": {
+      f = fbm(rng, S, 4, 3, { gain: 0.5 });
+      for (let i = 0; i < f.length; i++) f[i] *= 0.25;
+      const bands = 5;
+      for (let k = 0; k < bands; k++) {
+        const y0 = (k + 0.3 + rng() * 0.4) * (S / bands), ph = rng() * 6.28, fq = 2 + Math.floor(rng() * 3), amp = 10 + rng() * 14, tone = k % 2 ? -0.55 : 0.4;
+        for (let x = 0; x < S; x++) {
+          const edge = y0 + amp * Math.sin((x / S) * Math.PI * 2 * fq + ph) + amp * 0.5 * Math.sin((x / S) * Math.PI * 2 * (fq * 5) + ph * 3) + (rng() - 0.5) * 3;
+          for (let y = Math.max(0, Math.floor(edge)); y < S; y++) f[y * S + x] += tone * 0.25; // everything below the tear steps tone
+          const ye = Math.min(S - 1, Math.max(0, Math.floor(edge)));
+          f[ye * S + x] += 0.9; // the pale torn fibre edge
+        }
+      }
+      fibres(rng, S, f, 260, 18, 0.4);
+      addPixelNoise(rng, f, 0.12);
+      break;
+    }
+    case "leaf-shadow": {
+      f = fbm(rng, S, 4, 2);
+      for (let i = 0; i < f.length; i++) f[i] *= 0.1;
+      for (let n = 0; n < 16; n++) {
+        const cx = rng() * S, cy = rng() * S, a = rng() * Math.PI, rl = 40 + rng() * 60, rw = 12 + rng() * 14, s = 0.55 + rng() * 0.4;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        for (let dy = -rl; dy <= rl; dy++)
+          for (let dx = -rl; dx <= rl; dx++) {
+            const u = dx * ca + dy * sa, v = -dx * sa + dy * ca, q = (u / rl) ** 2 + (v / (rw * (1 - Math.abs(u / rl) * 0.7))) ** 2;
+            if (q < 1) f[((Math.floor(cy + dy) % S + S) % S) * S + ((Math.floor(cx + dx) % S + S) % S)] -= s * (1 - q);
+          }
+      }
+      break;
+    }
+    case "granite": {
+      f = fbm(rng, S, 8, 4, { gain: 0.6 });
+      for (let i = 0; i < f.length; i++) f[i] *= 0.4;
+      dots(rng, S, f, 1400, 0.5, 1.6, 0.9);
+      dots(rng, S, f, 900, 0.5, 1.4, -0.9);
+      addPixelNoise(rng, f, 0.22);
+      break;
+    }
+    case "sand-ripple": {
+      const warp = fbm(rng, S, 4, 3);
+      f = new Float32Array(S * S);
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) f[y * S + x] = 0.55 * Math.sin(((y + 38 * warp[y * S + x]) / S) * Math.PI * 2 * 22);
+      streaks(rng, S, 64, 2, f, 0.18);
+      addPixelNoise(rng, f, 0.2);
+      break;
+    }
+    case "ink-flow": {
+      const warp = fbm(rng, S, 4, 3);
+      const n = fbm(rng, S, 4, 5, { gain: 0.55, warp });
+      f = new Float32Array(S * S);
+      for (let i = 0; i < f.length; i++) { const v = n[i]; f[i] = v > 0.12 ? -0.85 + 0.4 * (v - 0.12) : v > 0.02 ? -0.85 * ((v - 0.02) / 0.1) : 0.12 * v; }
+      noiseField(rng, S, 64, f, 0.12);
+      break;
+    }
+    case "frosted": {
+      f = fbm(rng, S, 32, 3, { gain: 0.5 });
+      for (let i = 0; i < f.length; i++) f[i] *= 0.3;
+      noiseField(rng, S, 4, f, 0.2);
+      addPixelNoise(rng, f, 0.14);
+      break;
+    }
     case "grain":
       f = addPixelNoise(rng, new Float32Array(S * S), 1);
       noiseField(rng, S, S / 2, f, 0.35); // a touch of clumping, like silver grain
@@ -578,10 +674,16 @@ export function paintTextures(ctx, env) {
       }
       ctx.save();
       ctx.globalAlpha = ink.alpha;
-      ctx.globalCompositeOperation = "source-over";
+      // backdrop.js: texture scale / blend / blur (defaults draw exactly as before); grain is never rescaled or blurred
+      const ts = p.kind === "texture" ? textureStyle(env.comp) : { scale: 1, op: "source-over", blurPx: 0 };
+      ctx.globalCompositeOperation = ts.op;
+      if (ts.blurPx > 0) ctx.filter = `blur(${ts.blurPx}px)`;
       ctx.fillStyle = pat;
       ctx.translate(-ox, -oy);
-      ctx.fillRect(ox, oy, env.W, env.H);
+      if (ts.scale !== 1) {
+        ctx.scale(ts.scale, ts.scale);
+        ctx.fillRect(ox / ts.scale - 8, oy / ts.scale - 8, env.W / ts.scale + 16, env.H / ts.scale + 16);
+      } else ctx.fillRect(ox, oy, env.W, env.H);
       ctx.restore();
       drawn++;
     }

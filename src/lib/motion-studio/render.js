@@ -11,6 +11,7 @@ import { totalDuration } from "./scenes.js";
 import { rowState, activeBehaviour, buildPlan, animFrame, prefParams, fadeOutAt, MIN_HOLD_MS, FADE_OUT_MS } from "./animation.js";
 import { runFx, runMaterial } from "./fx/registry.js";
 import { paintTextures } from "./textures.js";
+import { paintBackdrop, backgroundBlurPx } from "./backdrop.js";
 import { paintTextile, paintTextileScrims, textileActive } from "./textiles.js";
 import { paintSky, paintSkyScrims, skyActive } from "./sky.js";
 import { paintElements } from "./elements.js";
@@ -55,6 +56,8 @@ export function paintBackground(ctx, c, w, h, tMs, totalMs, assets, opts = {}) {
   if (bgMotion === "zoom") { const z = 1 + 0.06 * k * p; ctx.translate(w / 2, h / 2); ctx.scale(z, z); ctx.translate(-w / 2, -h / 2); }
   if (bgMotion === "drift") ctx.translate(-30 * k * p, -20 * k * p);
   const sky = !assets.bg && skyActive(c);
+  const blurPx = backgroundBlurPx(c); // backdrop.js: softens the fill / photo / sky only (never the text)
+  if (blurPx > 0) ctx.filter = `blur(${blurPx}px)`;
   if (assets.bg) drawCover(ctx, assets.bg, -30, -30, w + 60, h + 60);
   else if (sky) { ctx.restore(); ctx.save(); paintSky(ctx, c, w, h, tMs, { rect: opts.rect, still: opts.still === true }); } // the sky moves by its own clock, not bgMotion
   else {
@@ -63,6 +66,7 @@ export function paintBackground(ctx, c, w, h, tMs, totalMs, assets, opts = {}) {
     ctx.fillStyle = g; ctx.fillRect(-60, -60, w + 120, h + 120);
   }
   ctx.restore();
+  if (blurPx > 0) ctx.filter = "none";
   if (st.overlay.opacity > 0) { ctx.globalAlpha = st.overlay.opacity; ctx.fillStyle = st.overlay.color; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
   if (assets.scrim > 0) { // readability guard: automatic scrim so Tamil text stays legible on photos
     ctx.globalAlpha = assets.scrim; ctx.fillStyle = assets.scrimColor || "#000"; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
@@ -208,7 +212,7 @@ export const resetTextState = (ctx) => { ctx.globalAlpha = 1; ctx.globalComposit
 function layerBg(ctx, env) { paintBackground(ctx, env.comp, env.W, env.H, env.still ? 0 : env.tMs, env.total, env.assets, { rect: env.rect, still: env.still }); }
 // surface texture + film grain (textures.js) first: the paper the material presets then sit on
 // a woven textile (textiles.js), when chosen, is the cloth everything else sits on
-function layerMaterial(ctx, env) { return paintTextile(ctx, env) + paintTextures(ctx, env) + runFx("material", ctx, env) + runMaterial("material", ctx, env); }
+function layerMaterial(ctx, env) { return paintTextile(ctx, env) + paintTextures(ctx, env) + paintBackdrop(ctx, env) + runFx("material", ctx, env) + runMaterial("material", ctx, env); }
 function layerAtmosphere(ctx, env) {
   if (!env.still) paintParticles(ctx, env.comp, env.W, env.H, env.tMs);
   return runFx("atmosphere", ctx, env) + runMaterial("atmosphere", ctx, env);
@@ -243,10 +247,11 @@ function layerText(ctx, env) {
     const font = `${isTitle ? titleWeightOf(st) : realWeight(st.font, st.weight)} ${size}px ${familyFor(st, isTitle ? "title" : "body")}`;
     let group = 0;
     const wrows = [];
-    for (const r of rowBoxes(rows, align, ax, y)) {
-      if (r.gap) { group++; continue; }
-      wrows.push({ text: r.text, left: r.left, mid: r.top + r.h / 2, font, group, size });
-    }
+    rowBoxes(rows, align, ax, y).forEach((r, ri) => {
+      if (r.gap) { group++; return; }
+      const accent = hlMatch ? accentSpans(comp, hlMatch, ri) : null;
+      wrows.push({ text: r.text, left: r.left, mid: r.top + r.h / 2, font, group, size, ...(accent ? { accent } : {}) });
+    });
     ctx.font = font;
     if (st.shadow) { ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; } else ctx.shadowColor = "transparent";
     ctx.fillStyle = inkColour(wr, st.color);

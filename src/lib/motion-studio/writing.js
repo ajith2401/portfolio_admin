@@ -13,6 +13,7 @@
 // - Pen-stroke handwriting (glyph centre-lines drawn stroke by stroke) needs per-font Tamil stroke data that has passed
 //   human review. No Tamil font has stroke data or a review yet (docs: Tegaki ships none for Tamil), so the pen presets
 //   are listed for transparency but are never selectable, and nothing here claims an authentic stroke order.
+import { fillRowSegments } from "./highlights.js";
 import { graphemes, isBreakableWhitespace } from "./graphemes.js";
 
 export const WRITING_MODES = Object.freeze(["none", "ink", "type"]);
@@ -275,6 +276,13 @@ const hash = (a, b) => {
  * drawn left-aligned at (left, mid). Ink: the whole shaped row is masked by a feathered, slightly ragged edge.
  * Type: the shaped prefix of whole safe units (identical shaping, since unit boundaries are shaping-neutral).
  */
+/** One shaped row, optionally with accent-colour word ranges (highlights.js "accent"): each colour run is ONE fillText. */
+function paintRow(ctx, text, left, mid, spans, base, upto = text.length) {
+  if (!spans || !spans.length) { ctx.fillText(upto >= text.length ? text : text.slice(0, upto), left, mid); return; }
+  const clipped = spans.filter((s) => s.s < upto).map((s) => ({ ...s, e: Math.min(s.e, upto) }));
+  fillRowSegments(ctx, text.slice(0, upto), left, mid, "left", clipped, base);
+  ctx.fillStyle = base;
+}
 export function drawWritingRow(
   ctx,
   pr,
@@ -283,16 +291,18 @@ export function drawWritingRow(
   { left, mid, size, index = 0, alpha = 1 },
 ) {
   const text = pr.row.text;
+  const spans = pr.row.accent || null;
+  const base = ctx.fillStyle;
   const r = revealAt(pr, t, w.mode);
   if (r.done) {
     ctx.globalAlpha = alpha;
-    ctx.fillText(text, left, mid);
+    paintRow(ctx, text, left, mid, spans, base);
     return;
   }
   if (r.x <= 0 && r.upto === 0) return;
   if (w.mode === "type") {
     ctx.globalAlpha = alpha;
-    ctx.fillText(text.slice(0, r.upto), left, mid);
+    paintRow(ctx, text, left, mid, spans, base, r.upto);
     return;
   }
   const F = size * (0.25 + 0.75 * w.edge); // feather width
@@ -314,7 +324,7 @@ export function drawWritingRow(
       ctx.rect(left - pad, y0, solid, bh + 0.5);
       ctx.clip();
       ctx.globalAlpha = alpha;
-      ctx.fillText(text, left, mid);
+      paintRow(ctx, text, left, mid, spans, base);
     }
     ctx.restore();
     // feathered edge: strips of falling opacity (wet ink thinning out)
@@ -326,7 +336,7 @@ export function drawWritingRow(
       ctx.rect(x0, y0, F / STRIPS + 0.5, bh + 0.5);
       ctx.clip();
       ctx.globalAlpha = alpha * a * a;
-      ctx.fillText(text, left, mid);
+      paintRow(ctx, text, left, mid, spans, base);
       ctx.restore();
     }
   }

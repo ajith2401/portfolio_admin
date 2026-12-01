@@ -24,6 +24,7 @@ import {
 } from "./scenes.js";
 import { normalizeMaterial, DEFAULT_INTENSITY } from "./materials.js";
 import { normalizeHighlights } from "./highlights.js";
+import { normalizeBackdrop } from "./backdrop.js";
 import { LIBRARY_IDS, MOTION_PREFS } from "./animation.js";
 
 export const FORMAT_KEYS = ["reel", "story", "poster", "square"];
@@ -352,6 +353,9 @@ export function normalizeComposition(input) {
     ...(Array.isArray(c.elements) && c.elements.length ? { elements: normalizeElements(c.elements) } : {}),
     // material (materials.js) is stored only when the input has one: legacy projects normalize unchanged
     ...(normalizeHighlights(c.highlights) ? { highlights: normalizeHighlights(c.highlights) } : {}),
+    // backdrop.js (grading controls) and the library background chosen from backgrounds.js: stored only when set
+    ...(normalizeBackdrop(c.backdrop) ? { backdrop: normalizeBackdrop(c.backdrop) } : {}),
+    ...(typeof c.backgroundId === "string" && /^[a-z0-9-]{1,40}$/.test(c.backgroundId) ? { backgroundId: c.backgroundId } : {}),
     ...(c.material && typeof c.material === "object"
       ? { material: normalizeMaterial(c.material) }
       : {}),

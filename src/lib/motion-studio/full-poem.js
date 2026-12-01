@@ -16,6 +16,8 @@ import {
 import { runMaterial } from "./fx/registry.js";
 import { realWeight, titleWeightOf } from "./font-registry.js";
 import { paintTextures } from "./textures.js";
+import { paintBackdrop } from "./backdrop.js";
+import { matchHighlights, drawHighlightUnderlays, accentSpans, fillRowSegments } from "./highlights.js";
 import { paintTextile, paintTextileScrims, textileActive } from "./textiles.js";
 import { paintSkyScrims, skyActive } from "./sky.js";
 import { paintElements } from "./elements.js";
@@ -369,7 +371,7 @@ export function drawFullPoem(
     { rect: skyRect, still: still || !anim.motionK },
   );
   const atm = still ? 0 : paintParticles(ctx, comp, W, H, fxMs, anim.motionK);
-  if (atm + paintTextile(ctx, fxEnv) + paintTextures(ctx, fxEnv) + runMaterial("material", ctx, fxEnv) + runMaterial("atmosphere", ctx, fxEnv) + paintElements(ctx, comp, W, H, fxMs, { still: still || !anim.motionK })) resetTextState(ctx);
+  if (atm + paintTextile(ctx, fxEnv) + paintTextures(ctx, fxEnv) + paintBackdrop(ctx, fxEnv) + runMaterial("material", ctx, fxEnv) + runMaterial("atmosphere", ctx, fxEnv) + paintElements(ctx, comp, W, H, fxMs, { still: still || !anim.motionK })) resetTextState(ctx);
   const wr = still ? null : anim.writing || null; // Ink Reveal / Typewriter (writing.js); null = the still poem
   // with writing on, the poem is never faded out: the finished poem stays on screen to the last frame
   const textAlpha = still || wr ? 1 : Math.max(0, Math.min(1, anim.textAlpha ?? 1));
@@ -398,9 +400,24 @@ export function drawFullPoem(
   }
   const family = FONT_FAMILY[st.font] || FONT_FAMILY["noto-serif"];
   const titleFamily = (st.titleFont && FONT_FAMILY[st.titleFont]) || family;
+  // word / phrase highlights (highlights.js): same engine as the scene path. Poem lines only (never the title); a phrase may
+  // wrap across rows of one source line. Underlays are painted BEFORE any text; accent words are recoloured per run.
+  const bodyItems = layout.items.filter((it) => it.kind === "line");
+  const hlMatch = matchHighlights(comp, bodyItems.map((it) => ({ text: it.text, srcLine: `${it.stanza}:${it.line}` })));
+  const hlIndex = new Map(bodyItems.map((it, i) => [it, i]));
+  if (hlMatch) {
+    const hlFont = `${realWeight(st.font, st.weight)} ${layout.size}px ${family}`;
+    const boxes = bodyItems.map((it) => ({ text: it.text, left: rowLeft(align, it.x ?? ax, it.w), top: layout.offset + it.y - it.rowH / 2, h: it.rowH }));
+    ctx.font = hlFont;
+    drawHighlightUnderlays(ctx, fxEnv, hlMatch, boxes, layout.size, hlFont);
+    ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = st.color;
+  }
+  const accentOf = (it) => (hlMatch && hlIndex.has(it) ? accentSpans(comp, hlMatch, hlIndex.get(it)) : null);
   let wplan = null;
   if (wr) {
     const wrows = writingRows(comp, layout);
+    const wItems = layout.items.filter((it) => it.kind !== "rule");
+    wrows.forEach((row, i) => { const a = accentOf(wItems[i]); if (a) row.accent = a; });
     ctx.fillStyle = inkColour(wr, st.color);
     wplan = drawWrittenRows(ctx, wrows, anim.writeMs ?? 0, wr, { size: layout.size, measure: measureIn(ctx) });
   }
@@ -430,7 +447,9 @@ export function drawFullPoem(
     }
     ctx.font = `${it.wt} ${it.px}px ${it.kind === "title" ? titleFamily : family}`;
     if (textAlpha < 1) ctx.globalAlpha = textAlpha;
-    ctx.fillText(it.text, it.x ?? ax, y);
+    const acc = accentOf(it);
+    if (acc) { fillRowSegments(ctx, it.text, it.x ?? ax, y, align, acc, st.color); ctx.fillStyle = st.color; }
+    else ctx.fillText(it.text, it.x ?? ax, y);
   }
   if (textAlpha < 1) ctx.globalAlpha = 1;
   ctx.shadowColor = "transparent";
