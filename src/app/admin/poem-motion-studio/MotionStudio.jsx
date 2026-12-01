@@ -128,6 +128,15 @@ const THEME_CSS = `
 .pms-lbl{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
 .pms-step{flex:none;width:36px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;line-height:1;font-weight:600}.pms-step:disabled{opacity:.4}
 .pms-tabs .pms-btn{flex:0 0 auto;white-space:nowrap}
+.pms-acc{border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:8px}
+.pms-acc-h{margin:0}
+.pms-acc-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:0 14px;background:transparent;border:0;color:var(--ink);font-size:14px;font-weight:700;text-align:left;border-radius:12px}
+.pms-acc-t small{display:block;font-size:12px;font-weight:500;color:var(--mute);text-transform:capitalize}
+.pms-chev{flex:none;transition:transform .15s}.pms-acc[data-open=true] .pms-chev{transform:rotate(180deg)}
+.pms-acc-p{padding:4px 12px 12px}
+.pms-tabs{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+@media (pointer:coarse){.pms-step{width:44px;height:44px}.pms-field,.pms-field option{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.pms-chev{transition:none}}
 .pms-handle,.pms-grip{display:none}
 @media (max-width:1023px){
 .pms-sheet{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:30;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18);max-height:min(55dvh,calc(var(--vvh,100dvh)*.55));padding-bottom:env(safe-area-inset-bottom)}

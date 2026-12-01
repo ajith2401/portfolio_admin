@@ -15,7 +15,7 @@ import BrandPanel from "./BrandPanel";
 import MotionPanel from "./MotionPanel";
 import TemplatePicker from "../TemplatePicker";
 import MoreLooks from "./MoreLooks";
-import { Btn, Field, Range } from "../studio-ui";
+import { Btn, Field, Range, Section, AccordionGroup } from "../studio-ui";
 import { useStudio } from "../studio-context";
 import FontCompare from "./FontCompare";
 
@@ -48,6 +48,8 @@ export default function LookPanel() {
   const pairing = currentPairing(comp.style);
   return (
 <>
+                  <AccordionGroup defaultOpen="format">
+                  <Section id="format" title="Format & Template" summary={comp.format}>
                   <fieldset>
                     <legend className="pms-lbl">Format</legend>
                     <div className="flex flex-wrap gap-2">
@@ -66,16 +68,31 @@ export default function LookPanel() {
                     <legend className="pms-lbl">Template</legend>
                     <TemplatePicker comp={comp} tick={fontTick} onPick={pickTemplate} />
                   </fieldset>
+                  </Section>
+                  <Section id="looks" title="Looks & Palettes">
                   <MoreLooks comp={comp} tick={fontTick} onPick={pickTemplate} />
                   <StudioPanel />
+                  </Section>
+                  <Section id="bg" title="Background & Colours" summary="Solid, gradient, texture, image">
                   <BackgroundModes />
+                  </Section>
+                  <Section id="read" title="Readability">
                   <ReadabilityPanel />
+                  </Section>
+                  <Section id="brand" title="Branding">
                   <BrandPanel />
+                  </Section>
+                  <Section id="material" title="Material & Texture">
                   <MaterialPanel />
+                  </Section>
+                  <Section id="hl" title="Word & Phrase Highlights">
                   <WritingPanel />
+                  </Section>
+                  <Section id="motion" title="Animation & Motion">
                   <MotionPanel />
-
+                  </Section>
                   {mode === "advanced" && (
+                    <Section id="type" title="Tamil Fonts, Alignment & Signature" summary={fontLabel(comp.style.font)}>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <fieldset className="sm:col-span-2">
                         <legend className="pms-lbl">Font pairing</legend>
@@ -389,7 +406,9 @@ export default function LookPanel() {
                       />
                       <SignaturePanel />
                     </div>
+                    </Section>
                   )}
+                  </AccordionGroup>
                 </>
   );
 }
