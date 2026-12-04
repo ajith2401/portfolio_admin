@@ -11,7 +11,11 @@ export const EDITABLE_STATUSES = ['draft', 'published', 'archived'];
 
 export function stripServerManaged(data) {
   if (!data || typeof data !== 'object') return data;
-  for (const key of SERVER_MANAGED) delete data[key];
+  for (const key of Object.keys(data)) {
+    // The payload goes into `$set`: a dotted key ("links.demo", "performance.views") or an operator
+    // key would reach nested fields past these checks, so only plain top-level fields are accepted.
+    if (key.startsWith('$') || key.includes('.') || SERVER_MANAGED.includes(key)) delete data[key];
+  }
   return data;
 }
 

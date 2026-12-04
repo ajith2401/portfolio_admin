@@ -8,6 +8,11 @@ test('stripServerManaged drops server-owned fields and keeps editable ones', () 
   assert.deepEqual(d, { title: 'T', status: 'draft' });
 });
 
+test('stripServerManaged drops dotted and operator keys that would bypass checks in $set', () => {
+  const d = stripServerManaged({ title: 'T', 'links.demo': 'javascript:alert(1)', 'performance.views': 9, $inc: { x: 1 }, links: { github: 'https://a.test' } });
+  assert.deepEqual(d, { title: 'T', links: { github: 'https://a.test' } });
+});
+
 test('applyStatusOnUpdate sets publishedAt on first publish only', () => {
   const a = { status: 'published' };
   assert.equal(applyStatusOnUpdate(a, { publishedAt: null }), null);
