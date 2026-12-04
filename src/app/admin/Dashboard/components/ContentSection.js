@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
   Plus, 
@@ -141,8 +141,11 @@ export const ContentSection = ({ type, title }) => {
   const [updateItem] = updateMutation();
   const [deleteItem] = deleteMutation();
 
-  // Handle form submission
+  // Handle form submission. A second click while a save is in flight is ignored (no duplicate posts).
+  const savingRef = useRef(false);
   const handleSave = async (formData) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     try {
       if (selectedItem) {
         // Update existing item
@@ -163,6 +166,8 @@ export const ContentSection = ({ type, title }) => {
       const detail = [error?.data?.error, ...(error?.data?.details || [])].filter(Boolean).join(': ');
       showAlert(`Failed to save ${title}${detail ? ` — ${detail}` : ''}`, 'destructive');
       return; // keep the editor open so nothing is lost
+    } finally {
+      savingRef.current = false;
     }
   };
 
@@ -203,6 +208,8 @@ export const ContentSection = ({ type, title }) => {
       section: type, 
       filters: { ...searchFilters, [key]: value }
     }));
+    // A new filter starts from page 1; otherwise page 3 of a small result set shows "no items".
+    dispatch(setCurrentPage({ section: type, page: 1 }));
   };
 
   // Toggle view mode
@@ -283,7 +290,7 @@ return viewMode === 'grid' ? (
     onStatusChange={async (id, status) => {
       try {
         // Use the appropriate update mutation based on content type
-        await updateItem({ id, status });
+        await updateItem({ id, status }).unwrap(); // without unwrap a failed request reported success
         showAlert('Status updated successfully', 'success');
       } catch (error) {
         console.error('Error updating status:', error);
@@ -303,7 +310,7 @@ return viewMode === 'grid' ? (
     onStatusChange={async (id, status) => {
       try {
         // Use the appropriate update mutation based on content type
-        await updateItem({ id, status });
+        await updateItem({ id, status }).unwrap(); // without unwrap a failed request reported success
         showAlert('Status updated successfully', 'success');
       } catch (error) {
         console.error('Error updating status:', error);

@@ -7,6 +7,7 @@ import { deleteOwnedImages } from '@/lib/image-cleanup';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
+import { stripServerManaged, applyStatusOnUpdate } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -92,10 +93,10 @@ export async function PUT(request, { params }) {
       }
     }
     
-    // Remove rating manipulation
-    delete data.averageRating;
-    delete data.totalRatings;
-    delete data.ratings;
+    // Server-owned fields (ratings, views, timestamps) never come from the client; first publish sets publishedAt.
+    stripServerManaged(data);
+    const statusError = applyStatusOnUpdate(data, existingBlog);
+    if (statusError) return NextResponse.json({ error: statusError }, { status: 400 });
 
     const blog = await TechBlog.findByIdAndUpdate(
       id,

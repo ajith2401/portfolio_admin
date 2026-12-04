@@ -8,6 +8,7 @@ import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { applyRateLimit } from '@/lib/rateLimit';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
+import { stripServerManaged, validateProjectLinks } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -199,6 +200,10 @@ export async function POST(request) {
     if (!['draft', 'published'].includes(projectData.status)) {
       projectData.status = 'draft';
     }
+
+    stripServerManaged(projectData);
+    const linksError = validateProjectLinks(projectData.links);
+    if (linksError) return NextResponse.json({ error: linksError }, { status: 400 });
 
     const project = await Project.create(projectData);
     return NextResponse.json(project, { status: 201 });

@@ -88,14 +88,14 @@ export async function getAuthenticatedUser(request) {
  * @returns {Promise<{ authorized: boolean, user: Object|null, response: Response|null }>}
  */
 export async function requireAuth(request, allowedRoles = ['admin', 'editor']) {
-  const { valid, user, error } = await getAuthenticatedUser(request);
+  const { valid, user } = await getAuthenticatedUser(request);
 
   if (!valid || !user) {
     return {
       authorized: false,
       user: null,
       response: new Response(
-        JSON.stringify({ error: 'Unauthorized: Authentication required', details: error }),
+        JSON.stringify({ error: 'Unauthorized: Authentication required' }),
         { status: 401, headers: { 'Content-Type': 'application/json' } }
       )
     };

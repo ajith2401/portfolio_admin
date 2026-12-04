@@ -80,13 +80,15 @@ const globalRateLimiter = new RateLimiter();
  * @returns {string}
  */
 export function getClientIp(request) {
+  // Prefer the headers the hosting platform sets itself; a client can put anything in the
+  // first X-Forwarded-For entry, which would let it dodge the login rate limit.
+  const platformIp = request.headers.get('x-vercel-forwarded-for') || request.headers.get('x-real-ip');
+  if (platformIp) {
+    return platformIp.split(',')[0].trim();
+  }
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     return forwarded.split(',')[0].trim();
-  }
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp.trim();
   }
   return '127.0.0.1';
 }

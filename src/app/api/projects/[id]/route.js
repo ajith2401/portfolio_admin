@@ -8,6 +8,7 @@ import { generateSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
+import { stripServerManaged, applyStatusOnUpdate, validateProjectLinks } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,10 +131,12 @@ export async function PUT(request, { params }) {
       }
     }
 
-    // Remove immutable / computed rating fields from client payload
-    delete updates.averageRating;
-    delete updates.totalRatings;
-    delete updates.ratings;
+    // Server-owned fields never come from the client; first publish sets publishedAt; links must be http(s).
+    stripServerManaged(updates);
+    const statusError = applyStatusOnUpdate(updates, existingProject);
+    if (statusError) return NextResponse.json({ error: statusError }, { status: 400 });
+    const linksError = validateProjectLinks(updates.links);
+    if (linksError) return NextResponse.json({ error: linksError }, { status: 400 });
 
     const project = await Project.findByIdAndUpdate(
       id,

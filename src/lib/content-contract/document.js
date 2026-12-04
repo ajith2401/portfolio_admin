@@ -57,7 +57,8 @@ export function isSafeUrl(value, { allowRelative = true } = {}) {
   )
     return false;
   const v = value.trim();
-  if (allowRelative && v.startsWith("/") && !v.startsWith("//")) return true;
+  // Browsers treat "\\" like "/", so "/\\evil.com" is really "//evil.com" (another site): never relative.
+  if (allowRelative && v.startsWith("/")) return !v.startsWith("//") && !v.includes("\\");
   try {
     return ALLOWED_PROTOCOLS.has(new URL(v).protocol);
   } catch {

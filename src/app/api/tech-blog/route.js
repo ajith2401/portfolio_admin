@@ -8,6 +8,7 @@ import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { applyRateLimit } from '@/lib/rateLimit';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
+import { stripServerManaged } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -152,10 +153,8 @@ export async function POST(request) {
       data.status = 'draft';
     }
 
-    // Prevent direct rating manipulation
-    delete data.averageRating;
-    delete data.totalRatings;
-    delete data.ratings;
+    // Server-owned fields (ratings, views, timestamps) never come from the client.
+    stripServerManaged(data);
 
     const blog = await TechBlog.create(data);
 
