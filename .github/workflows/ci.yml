@@ -1,0 +1,43 @@
+# CMS CI: unit + security tests, lint, a real type check, and a drift check of the content
+# contract shared with ajith2401/portfolio. Read-only: no deploys, no secrets, no database.
+# The Playwright e2e suite (tests/e2e/run.sh) needs a local mongod and is run locally for now.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run check-types
+      - name: Contract matches its lock file
+        run: node scripts/contract-lock.mjs check
+  contract-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ajith2401/portfolio
+          path: peer
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Shared contract identical in both repositories
+        run: node scripts/contract-lock.mjs peer peer

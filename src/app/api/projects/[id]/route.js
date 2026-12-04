@@ -4,11 +4,12 @@ import connectDB from '@/lib/mongodb';
 import { Comment, Project } from '@/models';
 import { uploadImage } from '@/lib/cloudinary';
 import { deleteOwnedImages } from '@/lib/image-cleanup';
-import { generateSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
+import { generateAsciiSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
-import { stripServerManaged, applyStatusOnUpdate, validateProjectLinks } from '@/lib/content-update';
+import { sanitizeContentPayload, applyStatusOnUpdate } from '@/lib/content-update';
+import { readValidatedImage } from '@/lib/image-validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,10 +67,18 @@ export async function PUT(request, { params }) {
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
       const rawData = formData.get('content') || formData.get('project');
-      updates = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+      try {
+        updates = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+      } catch {
+        return NextResponse.json({ error: 'Invalid content data format' }, { status: 400 });
+      }
       image = formData.get('image');
     } else if (contentType.includes('application/json')) {
-      updates = await request.json();
+      try {
+        updates = await request.json();
+      } catch {
+        return NextResponse.json({ error: 'Invalid JSON data' }, { status: 400 });
+      }
       image = null;
     } else {
       return NextResponse.json(
@@ -78,41 +87,23 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Handle image update if new image is provided
-    if (image && typeof image === 'object' && image.type) {
-      const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-      if (!allowedMimes.includes(image.type)) {
-        return NextResponse.json({ error: 'Invalid image format. Allowed: JPEG, PNG, WEBP, GIF' }, { status: 400 });
-      }
-      if (image.size > 5 * 1024 * 1024) {
-        return NextResponse.json({ error: 'Image size exceeds maximum allowed 5MB limit' }, { status: 400 });
-      }
-
-      try {
-        if (existingProject.images) {
-          await deleteOwnedImages(
-            Object.values(existingProject.images).filter(url => url && typeof url === 'string'),
-            { ownerModel: 'Project', ownerId: existingProject._id },
-          );
-        }
-
-        const buffer = await image.arrayBuffer();
-        const base64Image = Buffer.from(buffer).toString('base64');
-        const dataURI = `data:${image.type};base64,${base64Image}`;
-        
-        const images = await uploadImage(dataURI);
-        updates.images = images;
-      } catch (error) {
-        console.error('Error handling project image update:', error);
-        return NextResponse.json(
-          { error: 'Failed to update image' }, 
-          { status: 500 }
-        );
-      }
-    }
-
+    // Validate everything BEFORE any side effect (the image branch deletes the old images):
+    // only allowlisted, type-checked fields; first publish sets publishedAt.
+    const clean = sanitizeContentPayload('project', updates);
+    if (clean.error) return NextResponse.json({ error: clean.error }, { status: 400 });
+    updates = clean.data;
+    const statusError = applyStatusOnUpdate(updates, existingProject);
+    if (statusError) return NextResponse.json({ error: statusError }, { status: 400 });
     const bodyError = applyRichBody(updates, 'longDescription', 10000);
     if (bodyError) return NextResponse.json({ error: bodyError }, { status: 400 });
+
+    // Validate the new image (type, size, signature) before touching storage.
+    let newImageURI = null;
+    if (image && typeof image === 'object' && image.type) {
+      const img = await readValidatedImage(image);
+      if (img.error) return NextResponse.json({ error: img.error }, { status: 400 });
+      newImageURI = img.dataURI;
+    }
 
     // Sanitize fields
     if (updates.title) updates.title = sanitizeHtml(updates.title).trim();
@@ -121,7 +112,7 @@ export async function PUT(request, { params }) {
 
     // Generate slug if title changed
     if (updates.title && updates.title !== existingProject.title && !updates.slug) {
-      const baseSlug = generateSlug(updates.title);
+      const baseSlug = generateAsciiSlug(updates.title);
       if (baseSlug) {
         updates.slug = await ensureUniqueSlug(
           baseSlug,
@@ -131,18 +122,34 @@ export async function PUT(request, { params }) {
       }
     }
 
-    // Server-owned fields never come from the client; first publish sets publishedAt; links must be http(s).
-    stripServerManaged(updates);
-    const statusError = applyStatusOnUpdate(updates, existingProject);
-    if (statusError) return NextResponse.json({ error: statusError }, { status: 400 });
-    const linksError = validateProjectLinks(updates.links);
-    if (linksError) return NextResponse.json({ error: linksError }, { status: 400 });
+
+    // Upload the new image first; the old images are removed only after the update succeeds,
+    // so a failed request never leaves the project pointing at deleted files.
+    if (newImageURI) {
+      try {
+        updates.images = await uploadImage(newImageURI);
+      } catch (error) {
+        console.error('Error handling project image update:', error);
+        return NextResponse.json({ error: 'Failed to update image' }, { status: 500 });
+      }
+    }
 
     const project = await Project.findByIdAndUpdate(
       id,
       { $set: updates },
       { new: true, runValidators: true }
     );
+
+    if (newImageURI && existingProject.images) {
+      const keep = new Set(Object.values(updates.images || {}).flat());
+      const old = Object.values(existingProject.toObject?.().images || existingProject.images)
+        .filter((url) => url && typeof url === 'string' && !keep.has(url));
+      try {
+        await deleteOwnedImages(old, { ownerModel: 'Project', ownerId: existingProject._id });
+      } catch (error) {
+        console.error('Old project image cleanup failed:', error);
+      }
+    }
 
     return NextResponse.json(project);
   } catch (error) {

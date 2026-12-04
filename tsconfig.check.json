@@ -1,0 +1,35 @@
+{
+  // Type-checks the CMS's server-side JavaScript with the TypeScript compiler (no emit).
+  // Run: npx tsc -p tsconfig.check.json
+  // Scope: the libraries that guard writes (validation, allowlists, search, auth, slugs, the shared
+  // content contract). Widen `include` as files are cleaned up; never add `skipLibCheck`-style
+  // exclusions of files that fail just to get a green run.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "include": [
+    "src/lib/content-update.js",
+    "src/lib/admin-search.js",
+    "src/lib/comment-moderation.js",
+    "src/lib/image-validation.js",
+    "src/lib/auth.js",
+    "src/lib/book-service.js",
+    "src/lib/rich-body.js",
+    "src/lib/sanitize.js",
+    "src/lib/content-contract/**/*.js",
+    "src/utils/slugGenerator.js"
+  ]
+}

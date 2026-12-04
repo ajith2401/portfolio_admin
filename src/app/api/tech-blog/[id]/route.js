@@ -2,12 +2,12 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import { TechBlog, Comment } from "@/models";
-import { generateSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
+import { generateAsciiSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
 import { deleteOwnedImages } from '@/lib/image-cleanup';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
-import { stripServerManaged, applyStatusOnUpdate } from '@/lib/content-update';
+import { sanitizeContentPayload, applyStatusOnUpdate } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,6 +73,10 @@ export async function PUT(request, { params }) {
       );
     }
     
+    const clean = sanitizeContentPayload('techblog', data);
+    if (clean.error) return NextResponse.json({ error: clean.error }, { status: 400 });
+    data = clean.data;
+
     const bodyError = applyRichBody(data, 'content');
     if (bodyError) return NextResponse.json({ error: bodyError }, { status: 400 });
 
@@ -83,7 +87,7 @@ export async function PUT(request, { params }) {
 
     // Generate slug if title has changed and no slug is provided
     if (data.title && data.title !== existingBlog.title && !data.slug) {
-      const baseSlug = generateSlug(data.title);
+      const baseSlug = generateAsciiSlug(data.title);
       if (baseSlug) {
         data.slug = await ensureUniqueSlug(
           baseSlug,
@@ -93,8 +97,7 @@ export async function PUT(request, { params }) {
       }
     }
     
-    // Server-owned fields (ratings, views, timestamps) never come from the client; first publish sets publishedAt.
-    stripServerManaged(data);
+    // First publish sets publishedAt (findByIdAndUpdate skips the model's save hook).
     const statusError = applyStatusOnUpdate(data, existingBlog);
     if (statusError) return NextResponse.json({ error: statusError }, { status: 400 });
 

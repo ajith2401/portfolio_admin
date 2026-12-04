@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
   Plus, 
@@ -121,14 +121,43 @@ export const ContentSection = ({ type, title }) => {
   // Local state
   const [selectedItem, setSelectedItem] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  // True while the open editor holds changes that are not saved yet (reported by the editor).
+  const editorDirtyRef = useRef(false);
+  const handleDirtyChange = useCallback((dirty) => { editorDirtyRef.current = dirty; }, []);
+  const openEditor = (item) => {
+    editorDirtyRef.current = false;
+    setSelectedItem(item);
+    setIsEditorOpen(true);
+  };
+  // Esc, a backdrop click and Cancel all come through here, so none of them drops work silently.
+  const requestCloseEditor = () => {
+    if (editorDirtyRef.current && !window.confirm('You have unsaved changes. Close the editor and discard them?')) return;
+    editorDirtyRef.current = false;
+    setIsEditorOpen(false);
+    setSelectedItem(null);
+  };
+  // Reloading or leaving the page while the editor has unsaved changes asks first.
+  useEffect(() => {
+    if (!isEditorOpen) return undefined;
+    const onBeforeUnload = (e) => {
+      if (!editorDirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isEditorOpen]);
   const [alert, setAlert] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   // Fetch data using RTK Query
+  // `currentData` is the result for exactly these arguments, so a new search never shows the
+  // previous query's rows (RTK's `data` keeps them); `refetch` powers "Try again".
   const { 
-    data, 
-    isLoading, 
-    error 
+    currentData: data, 
+    isFetching, 
+    error,
+    refetch,
   } = getQuery({
     page: currentPage,
     search: searchFilters.search,
@@ -158,6 +187,7 @@ export const ContentSection = ({ type, title }) => {
       }
 
       // Close editor and clear draft
+      editorDirtyRef.current = false;
       setIsEditorOpen(false);
       dispatch(clearFormDraft(type));
       setSelectedItem(null);
@@ -197,6 +227,21 @@ export const ContentSection = ({ type, title }) => {
     setTimeout(() => setAlert(null), 3000);
   };
 
+  // Archive hides an item from the public site without deleting it; Restore brings it back as a draft.
+  const STATUS_MESSAGES = { published: 'Published', draft: 'Moved to drafts', archived: 'Archived' };
+  const handleStatusChange = async (id, status, itemTitle) => {
+    if (status === 'archived' && !window.confirm(
+      `Archive "${itemTitle || 'this item'}"? It will be removed from the public site. You can restore it later from the Archived filter.`
+    )) return;
+    try {
+      await updateItem({ id, status }).unwrap(); // without unwrap a failed request reported success
+      showAlert(STATUS_MESSAGES[status] || 'Status updated', 'success');
+    } catch (error) {
+      console.error('Error updating status:', error);
+      showAlert(error?.data?.error || 'Failed to update status', 'destructive');
+    }
+  };
+
   // Handle page change
   const handlePageChange = (newPage) => {
     dispatch(setCurrentPage({ section: type, page: newPage }));
@@ -211,6 +256,19 @@ export const ContentSection = ({ type, title }) => {
     // A new filter starts from page 1; otherwise page 3 of a small result set shows "no items".
     dispatch(setCurrentPage({ section: type, page: 1 }));
   };
+
+  // Search: type freely, query after a 300 ms pause (not on every keystroke). The slice merges
+  // filters, so only `search` is sent and a category/status picked meanwhile is kept.
+  const [searchText, setSearchText] = useState(searchFilters.search || '');
+  const appliedSearch = searchFilters.search || '';
+  useEffect(() => {
+    if (searchText === appliedSearch) return undefined;
+    const t = setTimeout(() => {
+      dispatch(updateSearchFilters({ section: type, filters: { search: searchText } }));
+      dispatch(setCurrentPage({ section: type, page: 1 }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchText, appliedSearch, dispatch, type]);
 
   // Toggle view mode
   const toggleViewMode = (mode) => {
@@ -240,7 +298,7 @@ export const ContentSection = ({ type, title }) => {
 
   // Render content based on loading/error states
   const renderContent = () => {
-    if (isLoading) {
+    if (isFetching && !data) {
       return (
         <div className="flex justify-center items-center h-64">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -256,7 +314,7 @@ export const ContentSection = ({ type, title }) => {
           <Button 
             variant="outline" 
             className="mt-2" 
-            onClick={() => window.location.reload()}
+            onClick={() => refetch()}
             size="sm"
           >
             Try Again
@@ -269,7 +327,7 @@ export const ContentSection = ({ type, title }) => {
       return (
         <div className="bg-white rounded-lg shadow text-center p-8">
           <p className="text-gray-500 mb-4">No items found</p>
-          <Button onClick={() => setIsEditorOpen(true)}>
+          <Button onClick={() => openEditor(null)}>
             <Plus size={16} className="mr-1" />
             Create Your First {title}
           </Button>
@@ -282,41 +340,17 @@ return viewMode === 'grid' ? (
   <ContentGrid
     type={type}
     items={items}
-    onEdit={(item) => {
-      setSelectedItem(item);
-      setIsEditorOpen(true);
-    }}
+    onEdit={openEditor}
     onDelete={handleDelete}
-    onStatusChange={async (id, status) => {
-      try {
-        // Use the appropriate update mutation based on content type
-        await updateItem({ id, status }).unwrap(); // without unwrap a failed request reported success
-        showAlert('Status updated successfully', 'success');
-      } catch (error) {
-        console.error('Error updating status:', error);
-        showAlert('Failed to update status', 'destructive');
-      }
-    }}
+    onStatusChange={handleStatusChange}
   />
 ) : (
   <ContentList
     type={type}
     items={items}
-    onEdit={(item) => {
-      setSelectedItem(item);
-      setIsEditorOpen(true);
-    }}
+    onEdit={openEditor}
     onDelete={handleDelete}
-    onStatusChange={async (id, status) => {
-      try {
-        // Use the appropriate update mutation based on content type
-        await updateItem({ id, status }).unwrap(); // without unwrap a failed request reported success
-        showAlert('Status updated successfully', 'success');
-      } catch (error) {
-        console.error('Error updating status:', error);
-        showAlert('Failed to update status', 'destructive');
-      }
-    }}
+    onStatusChange={handleStatusChange}
   />
 );
   };
@@ -366,10 +400,7 @@ return viewMode === 'grid' ? (
 
        {/* Add New Button */}
        <Button 
-         onClick={() => {
-           setSelectedItem(null);
-           setIsEditorOpen(true);
-         }}
+         onClick={() => openEditor(null)}
        >
          <Plus size={16} className="mr-1" />
          Add New
@@ -384,9 +415,11 @@ return viewMode === 'grid' ? (
        <div className="relative">
          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
          <Input
-           placeholder="Search..."
-           value={searchFilters.search}
-           onChange={(e) => handleFilterChange('search', e.target.value)}
+           type="search"
+           aria-label="Search titles, tags and text"
+           placeholder="Search titles, tags and text…"
+           value={searchText}
+           onChange={(e) => setSearchText(e.target.value)}
            className="pl-10 w-full bg-white"
          />
        </div>
@@ -423,6 +456,7 @@ return viewMode === 'grid' ? (
            <SelectItem value="all">All Statuses</SelectItem>
            <SelectItem value="draft">Draft</SelectItem>
            <SelectItem value="published">Published</SelectItem>
+           <SelectItem value="archived">Archived</SelectItem>
          </SelectContent>
        </Select>
      </div>
@@ -445,7 +479,7 @@ return viewMode === 'grid' ? (
    )}
 
    {/* Editor Dialog */}
-   <Dialog open={isEditorOpen} onOpenChange={setIsEditorOpen}>
+   <Dialog open={isEditorOpen} onOpenChange={(open) => (open ? setIsEditorOpen(true) : requestCloseEditor())}>
      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
        <DialogHeader>
          <DialogTitle>
@@ -458,10 +492,8 @@ return viewMode === 'grid' ? (
            <EditorComponent
              content={selectedItem || formDrafts}
              onSave={handleSave}
-             onClose={() => {
-               setIsEditorOpen(false);
-               setSelectedItem(null);
-             }}
+             onDirtyChange={handleDirtyChange}
+             onClose={requestCloseEditor}
            />
          </React.Suspense>
        )}

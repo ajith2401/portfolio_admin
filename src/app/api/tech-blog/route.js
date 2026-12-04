@@ -1,14 +1,16 @@
+import { EDITABLE_STATUSES } from '@/lib/content-update';
 // src/app/api/tech-blog/route.js
+import { buildSearchFilter, withSearch, SEARCH_MAX_TIME_MS } from '@/lib/admin-search';
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import { TechBlog } from '@/models';
 import { notifyBlogSubscribers } from '@/lib/notificationHandler';
-import { generateSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
+import { generateAsciiSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { applyRateLimit } from '@/lib/rateLimit';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
-import { stripServerManaged } from '@/lib/content-update';
+import { sanitizeContentPayload } from '@/lib/content-update';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,7 +23,7 @@ export async function GET(request) {
     const auth = await getAuthenticatedUser(request);
     const isAuthenticatedAdmin = auth.valid && ['admin', 'editor'].includes(auth.user.role);
 
-    const query = {};
+    let query = {};
     const sort = {};
 
     const category = searchParams.get('category');
@@ -32,7 +34,7 @@ export async function GET(request) {
       query.status = 'published';
     } else {
       const status = searchParams.get('status');
-      if (status) query.status = status;
+      if (EDITABLE_STATUSES.includes(status)) query.status = status;
     }
 
     const startDate = searchParams.get('startDate');
@@ -43,10 +45,8 @@ export async function GET(request) {
       if (endDate) query.createdAt.$lte = new Date(endDate);
     }
 
-    const search = searchParams.get('search');
-    if (search && search.trim() !== '') {
-      query.$text = { $search: search.trim() };
-    }
+    // Bounded substring search (partial words, Tamil); see src/lib/admin-search.js.
+    query = withSearch(query, buildSearchFilter('techblog', searchParams.get('search')));
 
     const sortBy = searchParams.get('sortBy');
     if (sortBy === 'rating') {
@@ -65,9 +65,10 @@ export async function GET(request) {
       .sort(sort)
       .skip(skip)
       .limit(limit)
+      .maxTimeMS(SEARCH_MAX_TIME_MS)
       .lean();
 
-    const total = await TechBlog.countDocuments(query);
+    const total = await TechBlog.countDocuments(query).maxTimeMS(SEARCH_MAX_TIME_MS);
 
     return NextResponse.json({
       techBlogs,
@@ -78,6 +79,9 @@ export async function GET(request) {
       }
     });
   } catch (error) {
+    if (error?.code === 50) { // MaxTimeMSExpired
+      return NextResponse.json({ error: "Search took too long. Try a more specific term." }, { status: 503 });
+    }
     console.error('Error fetching tech blogs:', error);
     return NextResponse.json(
       { error: 'Failed to fetch tech blogs' },
@@ -114,6 +118,10 @@ export async function POST(request) {
       );
     }
     
+    const clean = sanitizeContentPayload('techblog', data);
+    if (clean.error) return NextResponse.json({ error: clean.error }, { status: 400 });
+    data = clean.data;
+
     const bodyError = applyRichBody(data, 'content');
     if (bodyError) return NextResponse.json({ error: bodyError }, { status: 400 });
 
@@ -132,7 +140,7 @@ export async function POST(request) {
 
     // Generate slug if not provided
     if (!data.slug) {
-      const baseSlug = generateSlug(data.title);
+      const baseSlug = generateAsciiSlug(data.title);
       if (baseSlug) {
         data.slug = await ensureUniqueSlug(
           baseSlug,
@@ -153,8 +161,6 @@ export async function POST(request) {
       data.status = 'draft';
     }
 
-    // Server-owned fields (ratings, views, timestamps) never come from the client.
-    stripServerManaged(data);
 
     const blog = await TechBlog.create(data);
 

@@ -1,6 +1,6 @@
 // src/models/techblog.model.js
 import mongoose from 'mongoose';
-import { generateSlug, ensureUniqueSlug } from '../utils/slugGenerator.js';
+import { generateAsciiSlug, ensureUniqueSlug } from '../utils/slugGenerator.js';
 import { generateUniqueShortCode } from '../utils/shortCode.js';
 
 const TechBlogSchema = new mongoose.Schema({
@@ -235,7 +235,7 @@ TechBlogSchema.pre('save', async function(next) {
   try {
     // Generate slug if not provided or if title has changed
     if (!this.slug || this.isModified('title')) {
-      const baseSlug = generateSlug(this.title);
+      const baseSlug = generateAsciiSlug(this.title);
       
       if (baseSlug) {
         // Ensure uniqueness

@@ -9,7 +9,9 @@ import {
   FileText, 
   Clock, 
   Calendar, 
-  Tag 
+  Tag,
+  Archive,
+  ArchiveRestore 
 } from 'lucide-react';
 import { 
   Badge,
@@ -77,6 +79,8 @@ export const ContentGrid = ({   type,
         return 'success';
       case 'draft':
         return 'secondary';
+      case 'archived':
+        return 'outline';
       default:
         return 'default';
     }
@@ -146,11 +150,20 @@ export const ContentGrid = ({   type,
               Edit
             </Button>
             
-            {item.status === 'draft' ? (
+            {item.status === 'archived' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onStatusChange(item._id, 'draft', item.title)}
+              >
+                <ArchiveRestore className="h-4 w-4 mr-1" aria-hidden="true" />
+                Restore
+              </Button>
+            ) : item.status === 'draft' ? (
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => onStatusChange(item._id, 'published')}
+                onClick={() => onStatusChange(item._id, 'published', item.title)}
               >
                 <Globe className="h-4 w-4 mr-1" />
                 Publish
@@ -159,10 +172,22 @@ export const ContentGrid = ({   type,
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => onStatusChange(item._id, 'draft')}
+                onClick={() => onStatusChange(item._id, 'draft', item.title)}
               >
                 <Clock className="h-4 w-4 mr-1" />
                 Unpublish
+              </Button>
+            )}
+
+            {item.status !== 'archived' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onStatusChange(item._id, 'archived', item.title)}
+                aria-label={`Archive ${item.title || 'item'}`}
+                title="Archive"
+              >
+                <Archive className="h-4 w-4" aria-hidden="true" />
               </Button>
             )}
             

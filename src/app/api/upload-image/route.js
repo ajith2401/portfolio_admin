@@ -3,69 +3,13 @@ import { NextResponse } from 'next/server';
 import { uploadImage } from '@/lib/cloudinary';
 import { requireAuth, validateOrigin } from '@/lib/auth';
 import { applyRateLimit } from '@/lib/rateLimit';
+import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_SIZE, validateImageMagicBytes } from '@/lib/image-validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif'
-]);
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-
-/**
- * Validates file signature (magic bytes) to ensure file matches declared image MIME type
- * @param {Buffer} buffer 
- * @param {string} mimeType 
- * @returns {boolean}
- */
-function validateImageMagicBytes(buffer, mimeType) {
-  if (!buffer || buffer.length < 12) return false;
-
-  // JPEG: FF D8 FF
-  if (mimeType === 'image/jpeg') {
-    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  }
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (mimeType === 'image/png') {
-    return (
-      buffer[0] === 0x89 &&
-      buffer[1] === 0x50 &&
-      buffer[2] === 0x4e &&
-      buffer[3] === 0x47
-    );
-  }
-
-  // GIF: GIF87a or GIF89a (47 49 46 38)
-  if (mimeType === 'image/gif') {
-    return (
-      buffer[0] === 0x47 &&
-      buffer[1] === 0x49 &&
-      buffer[2] === 0x46 &&
-      buffer[3] === 0x38
-    );
-  }
-
-  // WEBP: RIFF (52 49 46 46) .... WEBP (57 45 42 50)
-  if (mimeType === 'image/webp') {
-    return (
-      buffer[0] === 0x52 &&
-      buffer[1] === 0x49 &&
-      buffer[2] === 0x46 &&
-      buffer[3] === 0x46 &&
-      buffer[8] === 0x57 &&
-      buffer[9] === 0x45 &&
-      buffer[10] === 0x42 &&
-      buffer[11] === 0x50
-    );
-  }
-
-  return false;
-}
+const ALLOWED_MIME_TYPES = ALLOWED_IMAGE_MIME_TYPES;
+const MAX_FILE_SIZE = MAX_IMAGE_SIZE;
 
 export async function POST(request) {
   const auth = await requireAuth(request, ['admin', 'editor']);

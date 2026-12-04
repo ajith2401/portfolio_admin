@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, PenTool, BookOpen, Code2, BarChart3, Film, Settings, LogOut, Menu, X, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, PenTool, BookOpen, Code2, BarChart3, Film, Settings, MessageSquare, LogOut, Menu, X, ExternalLink } from 'lucide-react';
 
 const NAV = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -11,6 +11,7 @@ const NAV = [
   { href: '/admin/poem-motion-studio', label: 'Poem Motion', icon: Film },
   { href: '/admin/tech-blog', label: 'Tech Blog', icon: BookOpen },
   { href: '/admin/projects', label: 'Projects', icon: Code2 },
+  { href: '/admin/comments', label: 'Comments', icon: MessageSquare },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];

@@ -13,7 +13,7 @@ const routes = [];
 })(root);
 
 // Intentionally public mutations (visitors rate/comment/subscribe/log in); all are rate limited.
-const PUBLIC_MUTATIONS = [/login\/route\.js$/, /logout\/route\.js$/, /subscribe\/route\.js$/, /\/rate\/route\.js$/, /\/comments\/route\.js$/];
+const PUBLIC_MUTATIONS = [/login\/route\.js$/, /logout\/route\.js$/, /subscribe\/route\.js$/, /\/rate\/route\.js$/, /\/\[id\]\/comments\/route\.js$/]; // per-post comments only; /api/comments (moderation) is admin-only
 
 const methodBlocks = (src) => {
   const re = /export async function (POST|PUT|PATCH|DELETE)\b/g;

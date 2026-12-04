@@ -1,6 +1,6 @@
 // src/models/project.model.js
 import mongoose from 'mongoose';
-import { generateSlug, ensureUniqueSlug } from '../utils/slugGenerator.js';
+import { generateAsciiSlug, ensureUniqueSlug } from '../utils/slugGenerator.js';
 import { generateUniqueShortCode } from '../utils/shortCode.js';
 
 const ProjectSchema = new mongoose.Schema({
@@ -206,7 +206,7 @@ ProjectSchema.index({ tags: 1, status: 1 });
 // Pre-validate middleware to generate base slug if not provided
 ProjectSchema.pre('validate', function(next) {
   if (!this.slug && this.title) {
-    this.slug = generateSlug(this.title);
+    this.slug = generateAsciiSlug(this.title);
   }
   next();
 });
@@ -216,7 +216,7 @@ ProjectSchema.pre('save', async function(next) {
   try {
     // Generate slug if not provided or if title has changed
     if (!this.slug || this.isModified('title')) {
-      const baseSlug = generateSlug(this.title);
+      const baseSlug = generateAsciiSlug(this.title);
       
       if (baseSlug) {
         // Ensure uniqueness

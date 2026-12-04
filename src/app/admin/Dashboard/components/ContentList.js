@@ -9,7 +9,9 @@ import {
   ArrowUp, 
   ArrowDown,
   Tag,
-  Calendar 
+  Calendar,
+  Archive,
+  ArchiveRestore 
 } from 'lucide-react';
 import { 
   Badge,
@@ -103,6 +105,8 @@ export const ContentList = ({
         return 'success';
       case 'draft':
         return 'secondary';
+      case 'archived':
+        return 'outline';
       default:
         return 'default';
     }
@@ -231,13 +235,25 @@ export const ContentList = ({
                     </Button>
 
                     {/* Publish/Unpublish Toggle */}
-                    {item.status === 'draft' ? (
+                    {item.status === 'archived' ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                        onClick={() => onStatusChange(item._id, 'draft', item.title)}
+                        title="Restore as draft"
+                        aria-label={`Restore ${item.title || 'item'} as draft`}
+                      >
+                        <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    ) : item.status === 'draft' ? (
                       <Button
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-green-500 hover:text-green-700 hover:bg-green-50"
-                        onClick={() => onStatusChange(item._id, 'published')}
+                        onClick={() => onStatusChange(item._id, 'published', item.title)}
                         title="Publish"
+                        aria-label={`Publish ${item.title || 'item'}`}
                       >
                         <Globe className="h-4 w-4" />
                       </Button>
@@ -246,10 +262,24 @@ export const ContentList = ({
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 p-0 text-amber-500 hover:text-amber-700 hover:bg-amber-50"
-                        onClick={() => onStatusChange(item._id, 'draft')}
+                        onClick={() => onStatusChange(item._id, 'draft', item.title)}
                         title="Unpublish"
+                        aria-label={`Unpublish ${item.title || 'item'}`}
                       >
                         <Clock className="h-4 w-4" />
+                      </Button>
+                    )}
+
+                    {item.status !== 'archived' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-gray-500 hover:text-gray-800 hover:bg-gray-100"
+                        onClick={() => onStatusChange(item._id, 'archived', item.title)}
+                        title="Archive"
+                        aria-label={`Archive ${item.title || 'item'}`}
+                      >
+                        <Archive className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     )}
 

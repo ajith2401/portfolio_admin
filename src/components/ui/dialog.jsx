@@ -40,6 +40,8 @@ export const Dialog = ({ open, onOpenChange, children }) => {
     >
       <div
         ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
         className="relative w-full max-w-2xl max-h-[90vh] overflow-auto bg-white rounded-lg shadow-xl m-4"
       >
         {children}

@@ -7,6 +7,7 @@
 export { generateSlug } from '../lib/content-contract/slug.js';
 
 import {
+  generateSlug as contractGenerateSlug,
   ensureUniqueSlug as contractEnsureUniqueSlug,
   validateSlug as contractValidateSlug,
 } from '../lib/content-contract/slug.js';
@@ -47,4 +48,18 @@ export function getSafeUrl(item, section) {
   if (!item || !section) return '/';
   const identifier = item.slug || item._id;
   return `/${section}/${identifier}`;
+}
+/**
+ * ASCII-only slug for models whose schema validator is /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+ * (TechBlog, Project). The shared generateSlug keeps Tamil letters, which those validators
+ * reject, so a Tamil title made create fail with a 400. Returns '' when nothing ASCII is left;
+ * callers then fall back to a generated slug. The title itself is never changed.
+ */
+export function generateAsciiSlug(title) {
+  return contractGenerateSlug(title)
+    .normalize('NFKD')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 100);
 }

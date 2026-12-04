@@ -1,14 +1,17 @@
+import { EDITABLE_STATUSES } from '@/lib/content-update';
 // src/app/api/projects/route.js
+import { buildSearchFilter, withSearch, SEARCH_MAX_TIME_MS } from '@/lib/admin-search';
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import { Project } from '@/models';
 import { uploadImage } from '@/lib/cloudinary';
-import { generateSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
+import { generateAsciiSlug, ensureUniqueSlug } from '@/utils/slugGenerator';
 import { getAuthenticatedUser, requireAuth, validateOrigin } from '@/lib/auth';
 import { applyRateLimit } from '@/lib/rateLimit';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { applyRichBody } from '@/lib/rich-body';
-import { stripServerManaged, validateProjectLinks } from '@/lib/content-update';
+import { sanitizeContentPayload } from '@/lib/content-update';
+import { readValidatedImage } from '@/lib/image-validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,7 +24,7 @@ export async function GET(request) {
     const auth = await getAuthenticatedUser(request);
     const isAuthenticatedAdmin = auth.valid && ['admin', 'editor'].includes(auth.user.role);
 
-    const query = {};
+    let query = {};
     const sort = {};
 
     // Category filter
@@ -33,7 +36,7 @@ export async function GET(request) {
       query.status = 'published';
     } else {
       const status = searchParams.get('status');
-      if (status) query.status = status;
+      if (EDITABLE_STATUSES.includes(status)) query.status = status;
     }
 
     // Date filter
@@ -46,10 +49,8 @@ export async function GET(request) {
     }
 
     // Search text
-    const search = searchParams.get('search');
-    if (search && search.trim() !== '') {
-      query.$text = { $search: search.trim() };
-    }
+    // Bounded substring search (partial words, Tamil); see src/lib/admin-search.js.
+    query = withSearch(query, buildSearchFilter('project', searchParams.get('search')));
 
     // Sorting
     const sortBy = searchParams.get('sortBy');
@@ -70,9 +71,10 @@ export async function GET(request) {
       .sort(sort)
       .skip(skip)
       .limit(limit)
+      .maxTimeMS(SEARCH_MAX_TIME_MS)
       .lean();
 
-    const total = await Project.countDocuments(query);
+    const total = await Project.countDocuments(query).maxTimeMS(SEARCH_MAX_TIME_MS);
 
     return NextResponse.json({
       projects,
@@ -83,6 +85,9 @@ export async function GET(request) {
       },
     });
   } catch (error) {
+    if (error?.code === 50) { // MaxTimeMSExpired
+      return NextResponse.json({ error: "Search took too long. Try a more specific term." }, { status: 503 });
+    }
     console.error('Error fetching projects:', error);
     return NextResponse.json(
       { error: 'Failed to fetch projects' },
@@ -138,6 +143,10 @@ export async function POST(request) {
       }
     }
 
+    const clean = sanitizeContentPayload('project', projectData);
+    if (clean.error) return NextResponse.json({ error: clean.error }, { status: 400 });
+    projectData = clean.data;
+
     if (!projectData.title || !projectData.category) {
       return NextResponse.json(
         { error: 'Title and category are required' },
@@ -155,7 +164,7 @@ export async function POST(request) {
 
     // Generate slug
     if (!projectData.slug) {
-      const baseSlug = generateSlug(projectData.title);
+      const baseSlug = generateAsciiSlug(projectData.title);
       if (baseSlug) {
         projectData.slug = await ensureUniqueSlug(
           baseSlug,
@@ -171,22 +180,12 @@ export async function POST(request) {
       );
     }
 
-    // Handle image upload if present
+    // Handle image upload if present (type, size and file signature checked first)
     if (imageFile && typeof imageFile === 'object' && imageFile.type) {
-      const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-      if (!allowedMimes.includes(imageFile.type)) {
-        return NextResponse.json({ error: 'Invalid image format. Allowed: JPEG, PNG, WEBP, GIF' }, { status: 400 });
-      }
-      if (imageFile.size > 5 * 1024 * 1024) {
-        return NextResponse.json({ error: 'Image size exceeds maximum allowed 5MB limit' }, { status: 400 });
-      }
-
+      const img = await readValidatedImage(imageFile);
+      if (img.error) return NextResponse.json({ error: img.error }, { status: 400 });
       try {
-        const buffer = await imageFile.arrayBuffer();
-        const base64Image = Buffer.from(buffer).toString('base64');
-        const dataURI = `data:${imageFile.type};base64,${base64Image}`;
-        const images = await uploadImage(dataURI);
-        projectData.images = images;
+        projectData.images = await uploadImage(img.dataURI);
       } catch (error) {
         console.error('Project image upload error:', error);
         return NextResponse.json(
@@ -200,10 +199,6 @@ export async function POST(request) {
     if (!['draft', 'published'].includes(projectData.status)) {
       projectData.status = 'draft';
     }
-
-    stripServerManaged(projectData);
-    const linksError = validateProjectLinks(projectData.links);
-    if (linksError) return NextResponse.json({ error: linksError }, { status: 400 });
 
     const project = await Project.create(projectData);
     return NextResponse.json(project, { status: 201 });

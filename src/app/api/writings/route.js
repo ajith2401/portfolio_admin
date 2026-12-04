@@ -1,4 +1,5 @@
 // src/app/api/writings/route.js
+import { buildSearchFilter, withSearch, SEARCH_MAX_TIME_MS } from "@/lib/admin-search";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import { Writing } from "@/models";
@@ -53,7 +54,7 @@ export async function GET(request) {
     const isAuthenticatedAdmin =
       auth.valid && ["admin", "editor"].includes(auth.user.role);
 
-    const query = {};
+    let query = {};
 
     // Category / language filters: only allow known values (never pass objects/operators through)
     const category = searchParams.get("category");
@@ -110,10 +111,8 @@ export async function GET(request) {
       if (!Object.keys(query.createdAt).length) delete query.createdAt;
     }
 
-    const search = (searchParams.get("search") || "").trim().slice(0, 100);
-    if (search) {
-      query.$text = { $search: search };
-    }
+    // Bounded substring search (partial words, Tamil); see src/lib/admin-search.js.
+    query = withSearch(query, buildSearchFilter("writing", searchParams.get("search")));
 
     const sortBy = searchParams.get("sortBy") || "date";
     const sort = {};
@@ -173,7 +172,7 @@ export async function GET(request) {
         { $skip: skip },
         { $limit: limit },
         { $project: { ...LIBRARY_FIELDS, _id: 1 } },
-      ]);
+      ]).option({ maxTimeMS: SEARCH_MAX_TIME_MS });
       writings = rows.map((r) => ({
         ...r,
         importedFrom: r.importedFrom
@@ -191,10 +190,11 @@ export async function GET(request) {
         .sort(sort)
         .skip(skip)
         .limit(limit)
+        .maxTimeMS(SEARCH_MAX_TIME_MS)
         .lean();
     }
 
-    const total = await Writing.countDocuments(query);
+    const total = await Writing.countDocuments(query).maxTimeMS(SEARCH_MAX_TIME_MS);
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const currentPage = page > totalPages ? totalPages : page;
 
@@ -211,6 +211,9 @@ export async function GET(request) {
       },
     });
   } catch (error) {
+    if (error?.code === 50) { // MaxTimeMSExpired
+      return NextResponse.json({ error: "Search took too long. Try a more specific term." }, { status: 503 });
+    }
     console.error("Error fetching writings:", error);
     return NextResponse.json(
       { error: "Failed to fetch writings" },

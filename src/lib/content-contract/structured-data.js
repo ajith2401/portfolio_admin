@@ -16,6 +16,7 @@ export function personId(site = DEFAULT_SITE) {
   return `${site.siteUrl}/#person`;
 }
 
+/** @param {{ name?: string, sameAs?: string[], site?: typeof DEFAULT_SITE }} [options] */
 export function buildPersonJsonLd({ name, sameAs = [], site = DEFAULT_SITE } = {}) {
   return {
     '@context': 'https://schema.org',
@@ -37,7 +38,12 @@ export function buildWebSiteJsonLd(site = DEFAULT_SITE) {
   };
 }
 
-/** doc: resolved public writing; seo: result of resolveWritingSeo. */
+/**
+ * doc: resolved public writing; seo: result of resolveWritingSeo.
+ * @param {any} doc
+ * @param {any} seo
+ * @param {{ authorName?: string }} [options]
+ */
 export function buildWritingJsonLd(doc, seo, { authorName } = {}) {
   const site = seo.site;
   const data = {

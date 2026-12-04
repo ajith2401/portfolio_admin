@@ -27,6 +27,7 @@ import {
   Minus,
 } from 'lucide-react';
 import RichBodyField, { convertMarkdown } from './RichBodyField';
+import { useDirtyTracking } from './useDirtyTracking';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sanitizeHtml } from '@/lib/sanitize';
 
@@ -169,7 +170,7 @@ const SingleImageUpload = ({ currentImage, onImageUploaded }) => {
   );
 };
 
-export const TechBlogEditor = ({ content, onSave, onClose }) => {
+export const TechBlogEditor = ({ content, onSave, onClose, onDirtyChange }) => {
   const [richMode, setRichMode] = useState(content?.contentFormat === 'tiptap' || !content?.content);
   const [richOk, setRichOk] = useState(content?.contentFormat === 'tiptap');
   const [converting, setConverting] = useState(false);
@@ -195,6 +196,7 @@ export const TechBlogEditor = ({ content, onSave, onClose }) => {
     }
   });
   
+  const { onInputCapture } = useDirtyTracking(formData, onDirtyChange);
   const [preview, setPreview] = useState('');
   const [activeTab, setActiveTab] = useState('write');
   const textareaRef = useRef(null);
@@ -473,7 +475,7 @@ export const TechBlogEditor = ({ content, onSave, onClose }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} onInputCapture={onInputCapture} className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium mb-1">Title</label>
@@ -813,6 +815,7 @@ export const TechBlogEditor = ({ content, onSave, onClose }) => {
           <SelectContent>
             <SelectItem value="draft">Draft</SelectItem>
             <SelectItem value="published">Published</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
           </SelectContent>
         </Select>
       </div>
