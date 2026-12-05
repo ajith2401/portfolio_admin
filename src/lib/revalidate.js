@@ -3,6 +3,25 @@
 // The shared secret is read from the environment and is never logged or returned.
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+/** The www twin of `from` (same path and query, https) when `location` points exactly there; otherwise null. */
+export function toWwwHop(from, location) {
+  if (!location) return null;
+  let next;
+  try {
+    next = new URL(location, from);
+  } catch {
+    return null;
+  }
+  const ok =
+    next.protocol === "https:" &&
+    next.hostname === `www.${from.hostname}` &&
+    next.port === from.port &&
+    next.pathname === from.pathname &&
+    next.search === from.search;
+  return ok ? next : null;
+}
 
 export async function notifyPortfolio(
   { slug, previousSlugs = [], section },
@@ -45,20 +64,39 @@ export async function notifyPortfolio(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(parsed.toString(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${secret}`,
-      },
-      body: JSON.stringify({
-        slug,
-        ...(section ? { section } : {}),
-        ...(previousSlugs.length ? { previousSlugs } : {}),
-      }),
-      signal: controller.signal,
-      redirect: "error",
-    });
+    const send = (target) =>
+      fetchImpl(target.toString(), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${secret}`,
+        },
+        body: JSON.stringify({
+          slug,
+          ...(section ? { section } : {}),
+          ...(previousSlugs.length ? { previousSlugs } : {}),
+        }),
+        signal: controller.signal,
+        // Never follow redirects blindly: the request carries the shared secret.
+        redirect: "manual",
+      });
+    let res = await send(parsed);
+    if (REDIRECTS.has(res.status)) {
+      // The apex domain redirects to www (ajithkumarr.com -> www.ajithkumarr.com). Follow exactly that
+      // one hop (same path, https); any other redirect is reported, never followed.
+      const next = toWwwHop(parsed, res.headers?.get?.("location"));
+      if (!next)
+        return {
+          status: "failed",
+          warning: `The public site redirected the refresh request (HTTP ${res.status}). Set PORTFOLIO_REVALIDATE_URL to the final address.`,
+        };
+      res = await send(next);
+      if (REDIRECTS.has(res.status))
+        return {
+          status: "failed",
+          warning: `The public site redirected the refresh request again (HTTP ${res.status}). Set PORTFOLIO_REVALIDATE_URL to the final address.`,
+        };
+    }
     if (!res.ok)
       return {
         status: "failed",

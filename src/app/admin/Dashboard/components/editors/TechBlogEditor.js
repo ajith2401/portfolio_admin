@@ -187,7 +187,7 @@ export const TechBlogEditor = ({ content, onSave, onClose, onDirtyChange }) => {
     status: 'draft',
     author: {
       name: 'Ajithkumar R',
-      email: 'ajith24ram@gmail.com'
+      email: 'contact@ajithkumarr.com'
     },
     images: {
       small: '',
