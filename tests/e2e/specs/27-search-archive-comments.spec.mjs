@@ -82,6 +82,21 @@ test.describe.serial("search, archive, moderation", () => {
     expect(doc.title).toBe(TITLE);
   });
 
+  // 2e88126 dropped `const search` but kept it in the response, so every writings list returned 500
+  // ("search is not defined"): the Writings page and the Poem Studio's poem picker were empty.
+  test("writings list answers with and without a search term", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    const all = await api(page, "GET", "/api/writings?category=poem&limit=5");
+    expect(all.status, JSON.stringify(all.body)).toBe(200);
+    expect(Array.isArray(all.body.writings)).toBe(true);
+    expect(all.body.filters.search).toBeNull();
+    const found = await api(page, "GET", "/api/writings?search=ZZ27");
+    expect(found.status, JSON.stringify(found.body)).toBe(200);
+    expect(found.body.filters.search).toBe("ZZ27");
+  });
+
   test("comment moderation: list pending, approve/reject, invalid input rejected", async ({
     page,
   }) => {
@@ -187,18 +202,16 @@ test.describe.serial("search, archive, moderation", () => {
   });
 
   test("moderation page: approve from the list", async ({ page }) => {
-    await db
-      .collection("comments")
-      .insertOne({
-        parentId: new mongoose.Types.ObjectId(id),
-        parentModel: "TechBlog",
-        name: "ZZ27 ui",
-        email: "u@example.test",
-        comment: "நன்று UI",
-        rating: 4,
-        status: "pending",
-        createdAt: new Date(),
-      });
+    await db.collection("comments").insertOne({
+      parentId: new mongoose.Types.ObjectId(id),
+      parentModel: "TechBlog",
+      name: "ZZ27 ui",
+      email: "u@example.test",
+      comment: "நன்று UI",
+      rating: 4,
+      status: "pending",
+      createdAt: new Date(),
+    });
     await page.goto("/admin/comments");
     await page.getByLabel("Search comments").fill("ZZ27 ui");
     const item = page.getByRole("listitem").filter({ hasText: "நன்று UI" });

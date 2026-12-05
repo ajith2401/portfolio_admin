@@ -1,5 +1,9 @@
 // src/app/api/writings/route.js
-import { buildSearchFilter, withSearch, SEARCH_MAX_TIME_MS } from "@/lib/admin-search";
+import {
+  buildSearchFilter,
+  withSearch,
+  SEARCH_MAX_TIME_MS,
+} from "@/lib/admin-search";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import { Writing } from "@/models";
@@ -112,7 +116,8 @@ export async function GET(request) {
     }
 
     // Bounded substring search (partial words, Tamil); see src/lib/admin-search.js.
-    query = withSearch(query, buildSearchFilter("writing", searchParams.get("search")));
+    const search = searchParams.get("search");
+    query = withSearch(query, buildSearchFilter("writing", search));
 
     const sortBy = searchParams.get("sortBy") || "date";
     const sort = {};
@@ -194,7 +199,8 @@ export async function GET(request) {
         .lean();
     }
 
-    const total = await Writing.countDocuments(query).maxTimeMS(SEARCH_MAX_TIME_MS);
+    const total =
+      await Writing.countDocuments(query).maxTimeMS(SEARCH_MAX_TIME_MS);
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const currentPage = page > totalPages ? totalPages : page;
 
@@ -211,8 +217,12 @@ export async function GET(request) {
       },
     });
   } catch (error) {
-    if (error?.code === 50) { // MaxTimeMSExpired
-      return NextResponse.json({ error: "Search took too long. Try a more specific term." }, { status: 503 });
+    if (error?.code === 50) {
+      // MaxTimeMSExpired
+      return NextResponse.json(
+        { error: "Search took too long. Try a more specific term." },
+        { status: 503 },
+      );
     }
     console.error("Error fetching writings:", error);
     return NextResponse.json(
