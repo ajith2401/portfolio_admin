@@ -133,13 +133,15 @@ test('textures + film grain visibly change the real preview, keep the poem text,
   await page.setViewportSize({ width: 1440, height: 900 });
   await begin(page);
   await page.getByRole('tab', { name: 'Look' }).click();
+  // Since ca660c8 the Look tab is an accordion (one section open); textures, grain and Reduce effects are in Material & Texture.
+  const material = page.getByRole('button', { name: /Material & Texture/ }); await material.click(); await expect(material).toHaveAttribute('aria-expanded', 'true');
   const preview = page.locator('canvas[aria-label^=Preview]').first();
   const snap = () => preview.evaluate((cv) => Array.from(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.filter((_, i) => i % 32 === 0)));
   const diff = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 6 ? 1 : 0), 0) / a.length;
   await page.waitForTimeout(400);
   const plain = await snap();
   const swatches = page.getByRole('group', { name: 'Surface textures' });
-  await expect(swatches.getByRole('button')).toHaveCount(23); // None + 22 textures (7 added: rice paper … slate; + handmade cotton paper)
+  await expect(swatches.getByRole('button')).toHaveCount(31); // None + 30 textures (7 added: rice paper … slate; + handmade cotton paper; + 8 in 1f9f68a: ikat … frosted)
   for (const name of ['Paper', 'Watercolour wash', 'Canvas', 'Rice paper', 'Slate']) {
     await swatches.getByRole('button', { name: `Texture: ${name}` }).click();
     await expect(swatches.getByRole('button', { name: `Texture: ${name}` })).toHaveAttribute('aria-pressed', 'true');

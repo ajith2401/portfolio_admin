@@ -4,6 +4,14 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { checkViewport } from "../helpers.mjs";
+// Since ca660c8 (2026-12-01) the Look tab is an accordion with one section open at a time; open the
+// section that holds the controls this spec uses, the way a user would.
+const openSection = async (page, name) => {
+  const section = page.getByRole("button", { name });
+  if ((await section.getAttribute("aria-expanded")) !== "true")
+    await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+};
 
 const URL_ = "/admin/poem-motion-studio";
 const POEM = "மழை பெய்கிறது\nமனம் நனைகிறது\n\nஸ்ரீ க்ஷேத்திரம் கௌ\nஒரு நினைவு, with English.";
@@ -23,6 +31,7 @@ const begin = async (page) => {
   await expect(page.getByText(/Created \d+ scenes/)).toBeVisible();
   await page.getByRole("button", { name: "Advanced Studio" }).click();
   await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openSection(page, /Tamil Fonts, Alignment & Signature/);
 };
 const preview = (page) => page.locator("canvas[aria-label^=Preview]").first();
 const snap = (page) =>
@@ -93,6 +102,7 @@ test("approved fonts: picker, preview changes, title font, real weights, pairing
   await banner.getByRole("button", { name: "Restore recovered work" }).click();
   await page.getByRole("button", { name: "Advanced Studio" }).click();
   await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openSection(page, /Tamil Fonts, Alignment & Signature/);
   await expect(page.getByLabel("Font", { exact: true })).toHaveValue("korkai");
   await expect(page.getByLabel("Title font", { exact: true })).toHaveValue("panai");
   expect(cdn, "no Google Fonts CDN request").toEqual([]);

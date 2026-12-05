@@ -29,6 +29,8 @@ const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_s
 const open = async (page) => { await page.goto('/admin/poem-motion-studio'); await expect(page.getByRole('heading', { name: 'Poem Motion Studio' })).toBeVisible(); await page.getByRole('button', { name: /Portfolio poem/ }).click(); await page.getByLabel('Start from a poem').selectOption(poemId); await expect(page.getByText(/Created \d+ scenes/)).toBeVisible(); };
 // ≥1280px advanced mode is 3-pane: Poem and Scenes live in the always-visible left pane instead of tabs.
 const tab = async (page, n) => { const t = page.getByRole('tab', { name: n, exact: true }); if ((n === 'Poem' || n === 'Scenes') && (await t.count()) === 0) return; await t.click(); };
+// Since ca660c8 the Look tab is an accordion (one section open); font and text colour are in this section.
+const openType = async (page) => { const s = page.getByRole('button', { name: /Tamil Fonts, Alignment & Signature/ }); if ((await s.getAttribute('aria-expanded')) !== 'true') await s.click(); await expect(s).toHaveAttribute('aria-expanded', 'true'); };
 const advanced = (page) => page.getByRole('button', { name: 'Advanced Studio' }).click();
 
 test('quick create: Tamil poem → style → preview → export (Poster PNG + Reel MP4), light and dark a11y', async ({ page }, info) => {
@@ -121,12 +123,18 @@ test('audio: upload → AAC muxed, synced, duration matched; background photo ge
   const w = info.outputPath('tone.wav'); fs.writeFileSync(w, wav(4));
   const bgp = info.outputPath('white.png'); execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=white:s=900x1200', '-frames:v', '1', bgp]);
   await open(page); await advanced(page);
-  await tab(page, 'Look'); await page.getByLabel('Text colour').fill('#ffffff');
-  await tab(page, 'Background');
-  await page.getByLabel('Choose background photo').setInputFiles(bgp);
-  await expect(page.getByText(/Readability veil applied automatically: (\d+)%/)).toBeVisible();
-  const pct = Number((await page.getByText(/Readability veil applied automatically/).textContent()).match(/(\d+)%/)[1]);
-  expect(pct).toBeGreaterThan(20);
+  await tab(page, 'Look'); await openType(page); await page.getByLabel('Text colour').fill('#ffffff');
+  // Since 1f9f68a the photo upload lives in Look > Background & Colours > Image and the veil percentage is no longer
+  // printed, so measure the veil where it matters: white photo + white text must not stay white in the preview.
+  { const sec = page.getByRole('button', { name: /Background & Colours/ }); if ((await sec.getAttribute('aria-expanded')) !== 'true') await sec.click(); await expect(sec).toHaveAttribute('aria-expanded', 'true'); }
+  await page.getByRole('group', { name: 'Background type' }).getByRole('button', { name: 'Image', exact: true }).click();
+  await page.getByLabel('Choose an image').setInputFiles(bgp);
+  const meanLuma = () => page.evaluate(() => {
+    const c = document.querySelector('canvas[aria-label^=Preview]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 53) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; }
+    return s / n;
+  });
+  await expect.poll(meanLuma, { message: 'readability veil darkens a white photo by more than 20%' }).toBeLessThan(255 * 0.8);
   await tab(page, 'Audio');
   await page.getByLabel('Upload audio').setInputFiles(w);
   await expect(page.getByLabel('Audio playback')).toBeVisible();
@@ -171,12 +179,15 @@ test('Tamil: every offered font loads, shape mixed Tamil-English, and render dis
   await page.getByLabel('Scene 2 line 1', { exact: true }).fill('கொடுமை கூடாது, Hope & அன்பு — ஸ்ரீ க்ஷ கௌ');
   await page.getByRole('button', { name: 'Preview scene 2' }).click();
   await tab(page, 'Look');
+  // Format and Font sit in different accordion sections (only one open at a time): pick Poster once, then the fonts.
+  { const sec = page.getByRole('button', { name: /Format & Template/ }); if ((await sec.getAttribute('aria-expanded')) !== 'true') await sec.click(); await expect(sec).toHaveAttribute('aria-expanded', 'true'); }
+  await page.getByRole('button', { name: 'Poster' }).first().click();
+  await openType(page);
   const opts = await page.getByLabel('Font', { exact: true }).locator('option').evaluateAll((o) => o.map((x) => x.value));
   expect(opts.length).toBeGreaterThanOrEqual(5); // core five + the approved tier (font upgrade)
   const sigs = [];
   for (const f of opts) {
     await page.getByLabel('Font', { exact: true }).selectOption(f);
-    await page.getByRole('button', { name: 'Poster' }).first().click();
     const r = await page.evaluate(async () => {
       await document.fonts.ready;
       const fams = [...document.fonts].filter((x) => x.status === 'loaded').map((x) => x.family);

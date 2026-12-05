@@ -5,6 +5,14 @@
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
 import { checkViewport } from "../helpers.mjs";
+// Since ca660c8 (2026-12-01) the Look tab is an accordion with one section open at a time; open the
+// section that holds the controls this spec uses, the way a user would.
+const openSection = async (page, name) => {
+  const section = page.getByRole("button", { name });
+  if ((await section.getAttribute("aria-expanded")) !== "true")
+    await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+};
 
 const URL_ = "/admin/poem-motion-studio";
 const POEM = "மழை பெய்கிறது\nமனம் நனைகிறது\n\nஒரு கவிதை\nஒரு நினைவு";
@@ -98,6 +106,7 @@ const posterStats = async (page, info, name) => {
 };
 const lookTab = async (page) => {
   await page.getByRole("tab", { name: "Look" }).click();
+  await openSection(page, /Material & Texture/);
   return page.getByRole("group", { name: "Woven textiles" });
 };
 
@@ -179,6 +188,7 @@ test("Dark Indigo Woven: preview changes and is navy-dominant; strength changes 
 
   // None removes it again
   await page.getByRole("tab", { name: "Look" }).click();
+  await openSection(page, /Material & Texture/);
   await cards.getByRole("button", { name: "Textile: None" }).click();
   await expect(page.getByTestId("fabric-controls")).toHaveCount(0);
 });

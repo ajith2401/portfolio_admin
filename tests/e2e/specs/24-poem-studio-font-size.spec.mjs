@@ -88,6 +88,19 @@ const lineInk = (img) => {
 };
 
 // ---------------------------------------------------------------- UI helpers
+// Since ca660c8 (2026-12-01) the Look tab is an accordion with only "Format & Template" open, and the
+// font-size control lives in "Tamil Fonts, Alignment & Signature". Only one section is open at a time,
+// so open the one that holds the next control the way a user would.
+const openSection = async (page, name) => {
+  const section = page.getByRole("button", { name });
+  if ((await section.getAttribute("aria-expanded")) !== "true")
+    await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+};
+const openLook = async (page) => {
+  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openSection(page, /Tamil Fonts, Alignment & Signature/);
+};
 const sizeInput = (page, label) =>
   page.getByLabel(`${label} in px`, { exact: true });
 const setSize = async (page, label, v) => {
@@ -151,7 +164,7 @@ test("A: Scene-by-Scene font size — exact entry (14/16/20/23/30/32/36/40), pre
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await createScenes(page);
-  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openLook(page);
   const ctl = page.getByTestId("font-size");
   for (const v of [14, 16, 20, 23, 30, 32, 36, 40]) {
     await setSize(page, "Font size", v);
@@ -190,10 +203,12 @@ test("A: Scene-by-Scene font size — exact entry (14/16/20/23/30/32/36/40), pre
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(sizeInput(page, "Font size")).toHaveValue("23");
   // a template switch keeps a manually chosen size
+  await openSection(page, /Format & Template/);
   await page
     .getByRole("list", { name: "Templates" })
     .getByRole("button", { name: "Use template Golden Hour" })
     .click();
+  await openSection(page, /Tamil Fonts, Alignment & Signature/);
   await expect(sizeInput(page, "Font size")).toHaveValue("23");
   // Export is not blocked by a small size
   await setSize(page, "Font size", 16);
@@ -212,7 +227,7 @@ test("B: Feed poster PNG at 14/16/24/30/32/40 — drawn line height scales with 
   await createScenes(page);
   const out = {};
   for (const v of [14, 16, 24, 30, 32, 40]) {
-    await page.getByRole("tab", { name: "Look", exact: true }).click();
+    await openLook(page);
     await setSize(page, "Font size", v);
     await page.getByRole("tab", { name: "Feed poster" }).click();
     const f = await download(
@@ -383,7 +398,7 @@ test("F: Scene-by-Scene Reel MP4 at 16px with a per-scene size — exported, not
   test.setTimeout(360_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await createScenes(page);
-  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openLook(page);
   await setSize(page, "Font size", 16);
   await page.getByRole("tab", { name: "Export" }).click();
   const btn = page.getByRole("button", { name: /Export Reel MP4/ });
@@ -432,7 +447,7 @@ test("G: save to Admin and reopen keep 23px body, 18px whole and 30px full-poem 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await createScenes(page);
-  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openLook(page);
   await setSize(page, "Font size", 23);
   await page.getByRole("tab", { name: "Full poem" }).click();
   await setSize(page, "Poster text size", 30);
@@ -475,7 +490,7 @@ test("G: save to Admin and reopen keep 23px body, 18px whole and 30px full-poem 
   await expect(banner).toBeVisible({ timeout: 15_000 });
   await banner.getByRole("button", { name: "Restore recovered work" }).click();
   await page.getByRole("button", { name: "Advanced Studio" }).click();
-  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openLook(page);
   await expect(sizeInput(page, "Font size")).toHaveValue("23");
   await api(page, "DELETE", `/api/motion-projects/${project._id}`);
   await api(page, "DELETE", `/api/motion-projects/${r2.body.project._id}`);
@@ -489,7 +504,7 @@ for (const w of [360, 390, 412, 430])
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: 800 });
     await createScenes(page);
-    await page.getByRole("tab", { name: "Look", exact: true }).click();
+    await openLook(page);
     const ctl = page.getByTestId("font-size");
     await ctl.scrollIntoViewIfNeeded();
     await setSize(page, "Font size", 23);

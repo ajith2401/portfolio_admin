@@ -7,6 +7,14 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { api } from "../helpers.mjs";
+// Since ca660c8 (2026-12-01) the Look tab is an accordion with one section open at a time; open the
+// section that holds the controls this spec uses, the way a user would.
+const openSection = async (page, name) => {
+  const section = page.getByRole("button", { name });
+  if ((await section.getAttribute("aria-expanded")) !== "true")
+    await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+};
 
 const URL_ = "/admin/poem-motion-studio";
 const POEM = "தமிழ் மொழி இனிது\nஅன்பின் ஆழம்\n\nஸ்ரீ க்ஷேத்திரம்\nHello தமிழகம் — 2026";
@@ -23,6 +31,7 @@ const createWhole = async (page) => {
 };
 const openLook = async (page) => {
   await page.getByRole("tab", { name: "Look" }).click();
+  await openSection(page, /Word & Phrase Highlights/);
   const wp = page.getByTestId("writing-panel");
   await expect(wp).toBeVisible();
   return wp;
@@ -195,6 +204,7 @@ test("too slow for the video: estimate + recommended duration, never squeezed; T
     .catch(() => {});
   await panel.getByRole("button", { name: "10s", exact: true }).click();
   await page.getByRole("tab", { name: "Look" }).click();
+  await openSection(page, /Word & Phrase Highlights/);
   await wp.getByText("Advanced writing controls").click();
   await wp.getByRole("slider", { name: "Exact speed" }).fill("0.25");
   await wp.getByRole("slider", { name: "Final hold" }).fill("10");

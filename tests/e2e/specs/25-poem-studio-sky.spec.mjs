@@ -45,7 +45,20 @@ const begin = async (page) => {
   await page.getByRole("button", { name: "Create scenes" }).click();
   await expect(page.getByText(/Created \d+ scenes/)).toBeVisible();
   await page.getByRole("button", { name: "Advanced Studio" }).click();
+  await openLook(page);
+};
+// Since ca660c8 (2026-12-01) the Look tab is an accordion with only "Format & Template" open; the Sky
+// collection lives in "Material & Texture". Only one section is open at a time, so open the one that
+// holds the next control the way a user would.
+const openSection = async (page, name) => {
+  const section = page.getByRole("button", { name });
+  if ((await section.getAttribute("aria-expanded")) !== "true")
+    await section.click();
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+};
+const openLook = async (page) => {
   await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openSection(page, /Material & Texture/);
 };
 const preview = (page) => page.locator("canvas[aria-label^=Preview]").first();
 // mean colour + bright-pixel share of a horizontal band of the preview (fractions of the height), and a coarse grid
@@ -235,8 +248,10 @@ test("B: aurora animates over the timeline; Static holds one frame; Reset sky re
   await page.setViewportSize({ width: 1440, height: 900 });
   await begin(page);
   // the template's own drifting dust and dust specks are separate Look effects (not the sky): off, so only the sky is judged
+  await openSection(page, /Tamil Fonts, Alignment & Signature/);
   await page.getByLabel("Particles").selectOption("none");
   await page.getByRole("slider", { name: "Dust specks" }).fill("0");
+  await openSection(page, /Material & Texture/);
   await pickSky(page, "Aurora Veil");
   const tl = page.getByRole("slider", { name: "Timeline" });
   const at = async (ms) => {
@@ -381,10 +396,12 @@ test("E: save to Admin + reopen and a template switch keep the sky settings exac
     .getByRole("group", { name: "Sky Clouds" })
     .getByRole("button", { name: "Soft" })
     .click();
+  await openSection(page, /Format & Template/);
   await page
     .getByRole("list", { name: "Templates" })
     .getByRole("button", { name: "Use template Golden Hour" })
     .click();
+  await openSection(page, /Material & Texture/);
   await settle(page);
   await expect(
     page.getByRole("button", { name: "Sky: Moonlit Clouds", exact: true }),
@@ -438,7 +455,7 @@ test("E: save to Admin + reopen and a template switch keep the sky settings exac
   await expect(banner).toBeVisible({ timeout: 15_000 });
   await banner.getByRole("button", { name: "Restore recovered work" }).click();
   await page.getByRole("button", { name: "Advanced Studio" }).click();
-  await page.getByRole("tab", { name: "Look", exact: true }).click();
+  await openLook(page);
   await expect(
     page.getByRole("button", { name: "Sky: Moonlit Clouds", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
