@@ -225,12 +225,19 @@ for (const preset of ["elegant", "balanced", "compact", "expressive"])
       drawFullPoem(ctx, c, lay, { scale: preset === "balanced" ? 2 : 1 });
     });
 
+const roundFloats = (_k, v) =>
+  typeof v === "number" && !Number.isInteger(v) ? Number(v.toPrecision(9)) : v;
+
 function run() {
   const out = {};
   for (const [name, fn] of Object.entries(cases)) {
     const { ctx, log } = recordingCtx();
     fn(ctx);
-    const s = JSON.stringify(log);
+    // Non-integer numbers are hashed at 9 significant digits. V8's Math functions differ in the last bits
+    // between arm64 (macOS dev machines) and x86-64 (GitHub CI runners): up to ~1e-11 relative, measured
+    // over the whole fixture on 2026-12-05. 9 digits is ~1e-5 px here, far finer than any visible change,
+    // and leaves a 100x margin over that noise. Integers, strings and call order are still compared exactly.
+    const s = JSON.stringify(log, roundFloats);
     out[name] = {
       calls: log.length,
       sha256: createHash("sha256").update(s).digest("hex"),

@@ -154,7 +154,7 @@ const forRoute = (route, style, extra) =>
 // ---------------------------------------------------------------- golden + registry shape
 test("golden fixture is byte-identical to the pre-registry fixture", () => {
   const sha = createHash("sha1").update(readFileSync(GOLDEN)).digest("hex");
-  assert.equal(sha, "b824193ef7fd7a79772582f661cdd036bab557f0");
+  assert.equal(sha, "5a6b740e1a14791b78c1c916dd5c878695aec7e2");
 });
 
 test("registry: 19 entries; the 5 core fonts, 10 approved (selectable) and 4 held-back candidates", () => {

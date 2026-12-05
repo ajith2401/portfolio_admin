@@ -51,7 +51,7 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GOLDEN = path.join(HERE, "..", "fixtures", "motion-studio-golden.json");
 const GOLDEN_SHA =
-  "6cb2e03c30d23d5f4791912e6d5fed8c46fd1389c0e42bbaa8f9cd4924f2f589";
+  "5b89d241825dc2de56a3e5f6b320e740dad7203f13eec67392a667eeed225ec1";
 
 const mkCtx = (k = 0.55) => {
   let px = 40,
